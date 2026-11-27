@@ -1,0 +1,1540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#070b09">
+<title>Overwatch SAR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #070b09; --panel: rgba(10,18,14,.92); --edge: #2a3b32; --text: #d9e6de; --muted: #7d9086;
+  --amber: #ffb547; --alert: #ff5d50; --cyan: #6fd3ff; --ok: #7ee2a8;
+  --display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --sat: env(safe-area-inset-top,0px); --sar: env(safe-area-inset-right,0px);
+  --sab: env(safe-area-inset-bottom,0px); --sal: env(safe-area-inset-left,0px);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--ink); color: var(--text); font-family: var(--mono); overflow: hidden; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#feed { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+button { font: 600 12px var(--mono); color: var(--text); background: var(--panel); border: 1px solid var(--edge);
+  border-radius: 6px; padding: 8px 10px; cursor: pointer; letter-spacing: .05em; }
+button.on { border-color: var(--cyan); color: var(--cyan); }
+button:active { background: #16261e; }
+#mapwrap { z-index: 5; position: fixed; top: calc(10px + var(--sat)); right: calc(10px + var(--sar)); width: 320px;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 8px; display: grid; gap: 6px; }
+#mapwrap h3 { margin: 0; font: 700 12px var(--display); letter-spacing: .12em; color: var(--muted); display: flex; justify-content: space-between; }
+#map { width: 100%; aspect-ratio: 1; display: block; background: #000; border-radius: 4px; cursor: crosshair; touch-action: none; }
+.row { display: flex; gap: 4px; flex-wrap: wrap; }
+.row button { flex: 1; padding: 6px 4px; font-size: 11px; }
+#planinfo { font-size: 10px; color: var(--muted); min-height: 2.6em; }
+#log { position: fixed; left: calc(10px + var(--sal)); bottom: calc(10px + var(--sab)); width: min(420px, 60vw);
+  font-size: 11px; display: grid; gap: 2px; pointer-events: none; }
+#log div { background: rgba(0,0,0,.55); padding: 3px 6px; border-left: 2px solid var(--edge); }
+#log div.good { border-color: var(--ok); } #log div.warn { border-color: var(--amber); } #log div.bad { border-color: var(--alert); }
+#topbtns { position: fixed; left: calc(10px + var(--sal)); top: calc(74px + var(--sat)); display: grid; gap: 4px; }
+#topbtns button { width: 86px; }
+.overlay { position: fixed; inset: 0; background: rgba(4,8,6,.94); display: grid; place-items: center; padding: 16px; overflow: auto; z-index: 10; touch-action: auto; }
+.card { max-width: 640px; width: 100%; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 20px; }
+.card h1 { font: 700 28px var(--display); letter-spacing: .14em; margin: 0 0 4px; }
+.card h2 { font: 700 14px var(--display); letter-spacing: .12em; color: var(--amber); margin: 18px 0 6px; text-transform: uppercase; }
+.card p, .card li { font-size: 13px; line-height: 1.55; color: var(--text); }
+.card .muted { color: var(--muted); }
+.card table { font-size: 12px; border-collapse: collapse; width: 100%; }
+.card td { padding: 3px 6px; border-bottom: 1px solid #18261f; vertical-align: top; }
+.card td:first-child { color: var(--cyan); white-space: nowrap; }
+.big { font: 700 15px var(--display); letter-spacing: .1em; padding: 12px 18px; border-color: var(--cyan); color: var(--cyan); }
+.opts { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+/* touch controls */
+.stick { position: fixed; bottom: calc(24px + var(--sab)); width: 130px; height: 130px; border-radius: 50%;
+  border: 1px solid var(--edge); background: rgba(10,18,14,.45); touch-action: none; }
+.stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%;
+  background: rgba(111,211,255,.25); border: 1px solid var(--cyan); }
+.stick span { position: absolute; top: -18px; width: 100%; text-align: center; font-size: 9px; color: var(--muted); }
+#stickL { left: calc(20px + var(--sal)); } #stickR { right: calc(20px + var(--sar)); }
+#touchbtns { position: fixed; bottom: calc(170px + var(--sab)); right: calc(14px + var(--sar)); display: grid; grid-template-columns: repeat(3, 58px); gap: 4px; }
+#touchbtns button { padding: 10px 2px; font-size: 11px; }
+body.touch #log { bottom: auto; top: calc(52px + var(--sat)); left: calc(106px + var(--sal)); right: calc(10px + var(--sar)); width: auto; font-size: 10px; }
+body:not(.touch) .stick, body:not(.touch) #touchbtns { display: none; }
+#hidebtns { position: fixed; bottom: calc(170px + var(--sab)); right: calc(14px + var(--sar)); display: grid; grid-template-columns: repeat(2, 84px); gap: 4px; }
+#hidebtns button { padding: 12px 2px; font-size: 11px; }
+body:not(.touch) #hidebtns, body:not(.hiderole) #hidebtns { display: none; }
+body.hiderole #touchbtns, body.hiderole #stickR, body.hiderole #rngbtns, body.hiderole #bView, body.hiderole #pipwrap,
+body.hiderole #mapbody .row, body.hiderole #planinfo { display: none !important; }
+body.touch.hiderole #log { top: auto !important; bottom: calc(262px + var(--sab)); left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); width: auto; }
+#joinCode { font: 700 16px var(--mono); letter-spacing: .3em; width: 130px; padding: 9px 10px; background: #0b130f; color: var(--text); border: 1px solid var(--edge); border-radius: 6px; text-transform: uppercase; }
+.code { font: 700 22px var(--mono); letter-spacing: .3em; color: var(--cyan); }
+@media (max-width: 760px) {
+  #mapwrap { width: min(340px, calc(100vw - 20px)); }
+}
+#pipwrap { position: fixed; z-index: 4; right: calc(10px + var(--sar)); bottom: calc(10px + var(--sab)); width: min(460px, 38vw); aspect-ratio: 16 / 10;
+  border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: #000; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+#pip { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+#pipSwap { position: absolute; top: 4px; right: 4px; padding: 1px 6px; font-size: 12px; background: rgba(0,0,0,.5); }
+body.cam #pipwrap, body.cam .tacOnly { display: none; }
+body.tac #map { display: none; }
+body.touch #topbtns .tacOnly { display: none; }
+body.touch #topbtns { top: calc(10px + var(--sat)); display: flex; gap: 4px; }
+body.touch #topbtns button { width: auto; padding: 7px 8px; font-size: 10px; }
+#rngbtns { position: fixed; bottom: calc(170px + var(--sab)); left: calc(14px + var(--sal)); display: grid; grid-template-columns: repeat(2, 58px); gap: 4px; }
+#rngbtns button { padding: 10px 2px; font-size: 11px; }
+body:not(.touch) #rngbtns, body.cam #rngbtns { display: none; }
+body.touch.cam #log { top: calc(96px + var(--sat)); }
+body.tac #feed { cursor: default; }
+body.touch #pipwrap { top: calc(56px + var(--sat)); bottom: auto; width: 56vw; aspect-ratio: 4 / 3; }
+body.touch.tac #log { top: calc(64px + 42vw + var(--sat)); left: auto; right: 10px; width: 56vw; }
+#mapwrap.collapsed #mapbody { display: none !important; }
+#mapwrap.collapsed { width: auto; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
+</head>
+<body>
+<canvas id="feed"></canvas>
+<div id="pipwrap"><canvas id="pip"></canvas><button id="pipSwap" title="Full-screen camera (V)">⤢</button></div>
+
+<div id="topbtns">
+  <button id="bPause">PAUSE</button>
+  <button id="bTime">TIME 1x</button>
+  <button id="bView">VIEW</button>
+  <button id="bRngIn" class="tacOnly">RNG −</button>
+  <button id="bRngOut" class="tacOnly">RNG +</button>
+  <button id="bHelp">KEYS</button>
+</div>
+
+<div id="mapwrap">
+  <h3><span>SEARCH MAP</span><span id="mapToggle" style="cursor:pointer">[–]</span></h3>
+  <div id="mapbody" style="display:grid;gap:6px">
+    <canvas id="map" width="600" height="600"></canvas>
+    <div class="row">
+      <button data-pat="parallel">PARALLEL</button>
+      <button data-pat="square">EXP SQUARE</button>
+      <button data-pat="sector">SECTOR</button>
+      <button data-pat="goto">GO TO</button>
+    </div>
+    <div class="row">
+      <button id="bExec">EXECUTE</button>
+      <button id="bClear">CLEAR</button>
+      <button id="bRTH">RTH</button>
+    </div>
+    <div id="planinfo">Select a pattern, then tap the map to place it.</div>
+  </div>
+</div>
+
+<div id="log"></div>
+
+<div class="stick" id="stickL"><span>MOVE</span><i></i></div>
+<div class="stick" id="stickR"><span>YAW / CLIMB</span><i></i></div>
+<div id="rngbtns"><button id="tRngIn">RNG −</button><button id="tRngOut">RNG +</button></div>
+<div id="hidebtns"><button id="hRun">RUN</button><button id="hProne">PRONE</button><button id="hBlanket">BLANKET</button><button id="hReady" hidden>HIDE HERE</button></div>
+<div id="touchbtns">
+  <button id="tIR">EO/IR</button><button id="tZin">ZOOM+</button><button id="tZout">ZOOM−</button>
+  <button id="tMark">MARK</button><button id="tAuto">AUTO</button><button id="tLand">LAND</button>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <h1>OVERWATCH SAR</h1>
+    <p class="muted">Drone search &amp; rescue training simulator</p>
+    <p>You're the UAS pilot assigned to a wilderness search. Plan search patterns on the map, fly the aircraft, scan the
+      EO (daylight) and IR (thermal) camera feed, and mark contacts. Locate the missing subject and relay coordinates to the ground team.</p>
+    <h2>Mode</h2>
+    <div class="opts" id="modeOpts"><button data-mode="sar" class="on">SEARCH &amp; RESCUE</button><button data-mode="hs">HIDE &amp; SEEK</button></div>
+    <div id="hsOpts" hidden>
+      <div class="opts" id="roleOpts"><button data-role="seek" class="on">SEEK vs AI</button><button data-role="hide">HIDE vs AI</button><button data-role="net">ONLINE · 2 PLAYERS</button></div>
+      <div id="netBox" hidden>
+        <p class="muted">The host picks the conditions below and their role; the guest gets the other role. Roles swap on rematch.</p>
+        <div class="opts"><span class="muted" style="align-self:center">I will</span><button data-nr="hide" class="on">HIDE</button><button data-nr="seek">SEEK</button><button id="bHost" class="big">HOST GAME</button></div>
+        <div class="opts"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button id="bJoin" class="big">JOIN</button></div>
+        <p id="hostBox" hidden>Share this code with your opponent: <b id="hostCode" class="code"></b></p>
+        <p class="muted" id="netStatus"></p>
+      </div>
+    </div>
+    <h2>Conditions</h2>
+    <div class="opts" id="todOpts">
+      <button data-tod="day" class="on">DAY</button><button data-tod="dusk">DUSK</button><button data-tod="night">NIGHT</button>
+    </div>
+    <div class="opts" id="difOpts">
+      <button data-dif="0" class="on">TRAINEE</button><button data-dif="1">STANDARD</button><button data-dif="2">HARD</button>
+    </div>
+    <p class="muted" id="difInfo"></p>
+    <p><button class="big" id="bStart">START BRIEFING</button></p>
+    <h2>Controls</h2>
+    <table id="keys">
+      <tr><td>W A S D</td><td>Fly forward / strafe (manual)</td></tr>
+      <tr><td>Q / E</td><td>Yaw left / right</td></tr>
+      <tr><td>R / F</td><td>Climb / descend</td></tr>
+      <tr><td>Wheel, Z / X</td><td>Camera zoom in / out</td></tr>
+      <tr><td>T</td><td>Toggle EO / IR (white-hot / black-hot cycles)</td></tr>
+      <tr><td>Click camera, Space</td><td>Mark contact (Space marks reticle center)</td></tr>
+      <tr><td>G</td><td>Toggle AUTO (fly planned pattern) / MANUAL</td></tr>
+      <tr><td>H / L</td><td>Return to home / land &amp; swap battery at home</td></tr>
+      <tr><td>1–4</td><td>Pattern: parallel / expanding square / sector / go-to</td></tr>
+      <tr><td>V</td><td>Swap tactical display / full-screen camera</td></tr>
+      <tr><td>Wheel on display, − / =</td><td>Tactical range out / in</td></tr>
+      <tr><td>M, P, [ ]</td><td>Collapse map, pause, time compression</td></tr>
+    </table>
+    <p class="muted">Touch: left stick moves, right stick yaws/climbs, tap the feed to mark.</p>
+  </div>
+</div>
+
+<div class="overlay" id="brief" hidden>
+  <div class="card" id="briefCard"></div>
+</div>
+
+<div class="overlay" id="debrief" hidden>
+  <div class="card" id="debriefCard"></div>
+</div>
+
+<script>
+'use strict';
+// ---------- utilities ----------
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeNoise(r) {
+  const p = new Float32Array(65536); for (let i = 0; i < 65536; i++) p[i] = r();
+  const s = t => t * t * (3 - 2 * t);
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = s(x - xi), yf = s(y - yi);
+    const a = p[(xi & 255) + ((yi & 255) << 8)], b = p[((xi + 1) & 255) + ((yi & 255) << 8)];
+    const c = p[(xi & 255) + (((yi + 1) & 255) << 8)], d = p[((xi + 1) & 255) + (((yi + 1) & 255) << 8)];
+    return lerp(lerp(a, b, xf), lerp(c, d, xf), yf); };
+}
+function fbm(n, x, y, oct) { let v = 0, a = .5, f = 1, t = 0; for (let o = 0; o < oct; o++) { v += a * n(x * f, y * f); t += a; a *= .5; f *= 2; } return v / t; }
+const isTouch = matchMedia('(pointer: coarse)').matches;
+if (isTouch) { document.body.classList.add('touch'); $('mapwrap').classList.add('collapsed'); }
+
+// ---------- world ----------
+const W = 1600;            // meters; 1 canvas px = 1 m
+const G = 4, GN = W / G;   // logic grid
+let world = null;
+
+function buildWorld(seed, tod) {
+  const r = mulberry(seed);
+  const nE = makeNoise(r), nF = makeNoise(r), nR = makeNoise(r), nD = makeNoise(r);
+  const elev = new Float32Array(GN * GN), forest = new Float32Array(GN * GN), rock = new Uint8Array(GN * GN);
+  for (let gy = 0; gy < GN; gy++) for (let gx = 0; gx < GN; gx++) {
+    const i = gy * GN + gx;
+    elev[i] = fbm(nE, gx / 70, gy / 70, 5) + (1 - gy / GN) * .25;
+    const f = fbm(nF, gx / 30, gy / 30, 4);
+    forest[i] = clamp((f - .42) * 3.2, 0, 1);
+    rock[i] = (fbm(nR, gx / 12, gy / 12, 3) > .66 && elev[i] > .55) ? 1 : 0;
+    if (rock[i]) forest[i] *= .2;
+  }
+  const riverPhase = r() * 6, riverBase = W * (.55 + r() * .2);
+  const riverX = y => riverBase + Math.sin(y / 260 + riverPhase) * 140 + Math.sin(y / 90) * 25;
+  const riverW = y => 5 + Math.sin(y / 170) * 2;
+  const roadY = x => W - 110 + Math.sin(x / 230) * 18;
+  const home = { x: 260, y: roadY(260) - 22 };
+  const lkp = { x: 270, y: home.y - 40 };
+  // trails
+  const trails = [];
+  function walk(x, y, h, n, step) { const pts = [{ x, y }];
+    for (let k = 0; k < n; k++) { h += (r() - .5) * .55; x += Math.sin(h) * step; y -= Math.cos(h) * step;
+      if (x < 60) h += .4; if (x > W - 60) h -= .4; if (y < 80) h = Math.PI - h * .5;
+      x = clamp(x, 40, W - 40); y = clamp(y, 40, W - 160); pts.push({ x, y }); }
+    return pts; }
+  const main = walk(lkp.x, lkp.y, .35, 70, 22); trails.push(main);
+  const bi = 20 + (r() * 20 | 0); trails.push(walk(main[bi].x, main[bi].y, 1.6 + r() * .5, 40, 22));
+  const bj = 8 + (r() * 10 | 0); trails.push(walk(main[bj].x, main[bj].y, -1.2, 25, 22));
+  // trail lengths
+  const trailLen = []; let acc = 0; trailLen.push(0);
+  for (let k = 1; k < main.length; k++) { acc += Math.hypot(main[k].x - main[k - 1].x, main[k].y - main[k - 1].y); trailLen.push(acc); }
+
+  const samp = (arr, x, y) => { const gx = clamp(x / G - .5, 0, GN - 1.001), gy = clamp(y / G - .5, 0, GN - 1.001);
+    const xi = gx | 0, yi = gy | 0, xf = gx - xi, yf = gy - yi, i = yi * GN + xi;
+    return lerp(lerp(arr[i], arr[i + 1], xf), lerp(arr[i + GN], arr[i + GN + 1], xf), yf); };
+  const isWater = (x, y) => Math.abs(x - riverX(y)) < riverW(y);
+  const canopy = (x, y) => { const f = samp(forest, x, y); return f < .25 ? 0 : f; };
+
+  // raster: EO + thermal
+  const eo = document.createElement('canvas'); eo.width = eo.height = W;
+  const ir = document.createElement('canvas'); ir.width = ir.height = W;
+  const ex = eo.getContext('2d'), ix = ir.getContext('2d');
+  const eimg = ex.createImageData(W, W), iimg = ix.createImageData(W, W), ed = eimg.data, id = iimg.data;
+  const warmGround = tod === 'day' ? .46 : tod === 'dusk' ? .36 : .28;
+  const rockT = tod === 'day' ? .6 : tod === 'dusk' ? .58 : .52;
+  for (let y = 0; y < W; y++) {
+    const rx = riverX(y), rw = riverW(y);
+    for (let x = 0; x < W; x++) {
+      const o = (y * W + x) * 4;
+      const e = samp(elev, x, y), f = samp(forest, x, y);
+      const hx = samp(elev, x + 4, y) - e, hy = samp(elev, x, y + 4) - e;
+      const shade = clamp(1 - (hx + hy) * 40, .6, 1.35);
+      const grain = (nD(x * .7, y * .7) - .5) * .25 + ((x * 7349 ^ y * 1931) & 15) / 150;
+      let R, Gc, B, T;
+      const rk = rock[(clamp(y / G | 0, 0, GN - 1)) * GN + clamp(x / G | 0, 0, GN - 1)];
+      if (Math.abs(x - rx) < rw) { R = 48; Gc = 66; B = 74; T = .16 + grain * .05; }
+      else if (Math.abs(x - rx) < rw + 3) { R = 110; Gc = 104; B = 82; T = .3; }
+      else if (rk) { R = 128 + grain * 60; Gc = 124 + grain * 60; B = 116 + grain * 60; T = rockT + grain * .1; }
+      else {
+        const dry = nD(x / 60, y / 60);
+        R = lerp(92, 128, dry) * (1 - f * .4); Gc = lerp(112, 118, dry) * (1 - f * .3); B = lerp(58, 72, dry) * (1 - f * .3);
+        R *= 1 + grain; Gc *= 1 + grain; B *= 1 + grain;
+        T = lerp(warmGround, warmGround - .1, f) + grain * .12 + (e - .5) * .05;
+      }
+      ed[o] = R * shade; ed[o + 1] = Gc * shade; ed[o + 2] = B * shade; ed[o + 3] = 255;
+      const tv = clamp(T, 0, 1) * 255; id[o] = id[o + 1] = id[o + 2] = tv; id[o + 3] = 255;
+    }
+  }
+  ex.putImageData(eimg, 0, 0); ix.putImageData(iimg, 0, 0);
+  // road + parking
+  for (const [c, t, w] of [[ex, '#4a4a48', 7], [ix, 'rgb(170,170,170)', 7]]) {
+    c.strokeStyle = t; c.lineWidth = w; c.beginPath();
+    for (let x = 0; x <= W; x += 10) { const y = roadY(x); x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    c.fillStyle = t; c.fillRect(home.x - 25, home.y - 12, 50, 26);
+  }
+  // trails
+  for (const [c, t] of [[ex, '#a89870'], [ix, 'rgb(128,128,128)']]) {
+    c.strokeStyle = t; c.lineWidth = 1.6; c.lineJoin = 'round';
+    for (const tr of trails) { c.beginPath(); tr.forEach((p, k) => k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); }
+  }
+  // ground-only copies (crisp vector trees are drawn over these when close)
+  const eoG = document.createElement('canvas'); eoG.width = eoG.height = W; eoG.getContext('2d').drawImage(eo, 0, 0);
+  const irG = document.createElement('canvas'); irG.width = irG.height = W; irG.getContext('2d').drawImage(ir, 0, 0);
+  // sun: shadow direction (world units per metre of object height)
+  const sun = tod === 'day' ? { x: -.42, y: -.38, a: .5, ia: .22 } : tod === 'dusk' ? { x: 1.15, y: .3, a: .5, ia: .1 } : { x: .25, y: .15, a: .2, ia: 0 };
+  const spr = makeSprites(r, sun, tod, warmGround, rockT);
+  // vegetation + boulders: one item list, bucketed 32 m
+  const IX = [], IY = [], IR = [], IS = [];
+  const add = (x, y, rad, s) => { IX.push(x); IY.push(y); IR.push(rad); IS.push(s); };
+  for (let gy = 0; gy < GN; gy++) for (let gx = 0; gx < GN; gx++) {
+    const i = gy * GN + gx, f = forest[i], e = elev[i];
+    const conP = clamp((e - .45) * 2.5, .1, .9);
+    if (f >= .25) { const n = (f * 1.8 + r()) | 0;
+      for (let k = 0; k < n; k++) { const x = (gx + r()) * G, y = (gy + r()) * G;
+        if (Math.abs(x - riverX(y)) < riverW(y) + 4) continue;
+        const con = r() < conP; add(x, y, 1.8 + r() * 2.4 * (.5 + f * .5), con ? spr.CON0 + (r() * spr.NCON | 0) : (r() * spr.NDEC | 0)); } }
+    else if (!rock[i] && r() < .1 + f * .6) { const x = (gx + r()) * G, y = (gy + r()) * G;
+      if (Math.abs(x - riverX(y)) > riverW(y) + 3) add(x, y, .5 + r() * .8, r() * spr.NDEC | 0); }
+    if (rock[i] ? r() < .7 : r() < .02) { const x = (gx + r()) * G, y = (gy + r()) * G;
+      if (Math.abs(x - riverX(y)) > riverW(y)) add(x, y, .3 + r() * (rock[i] ? 1.4 : .5), spr.ST0 + (r() * spr.NST | 0)); }
+  }
+  const NI = IX.length, ix_ = Float32Array.from(IX), iy_ = Float32Array.from(IY), ir_ = Float32Array.from(IR), is_ = Uint8Array.from(IS);
+  const BS = 32, NB = Math.ceil(W / BS), buckets = Array.from({ length: NB * NB }, () => []);
+  for (let i = 0; i < NI; i++) buckets[clamp(iy_[i] / BS | 0, 0, NB - 1) * NB + clamp(ix_[i] / BS | 0, 0, NB - 1)].push(i);
+  const items = { NI, x: ix_, y: iy_, r: ir_, s: is_, buckets, BS, NB };
+  const ov = document.createElement('canvas'); ov.width = ov.height = 600;
+  return { elev, forest, rock, riverX, riverW, roadY, home, lkp, trails, main, trailLen, samp, isWater, canopy, eo, ir, ov, r, eoG, irG, sun, spr, items };
+}
+
+// ---------- sprites: lit tree crowns, shrubs, boulders + cast shadows ----------
+function makeSprites(r, sun, tod, warmGround, rockT) {
+  const SZ = 96, R0 = 40, C = SZ / 2, list = [];
+  const sl = Math.hypot(sun.x, sun.y) || 1, L = { x: -sun.x / sl, y: -sun.y / sl };
+  const day = tod === 'day' ? 1 : tod === 'dusk' ? .6 : .25;
+  const DEC = [[46, 82, 34], [58, 90, 40], [40, 74, 36], [66, 96, 44], [52, 78, 30], [44, 86, 46], [72, 90, 38], [36, 66, 30]];
+  const CON = [[26, 56, 38], [30, 62, 42], [22, 50, 34], [34, 60, 36], [28, 54, 30], [24, 58, 40]];
+  const STN = [[128, 124, 116], [112, 110, 104], [140, 134, 122], [104, 100, 96]];
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = SZ; return c; };
+  function shapePath(kind) {
+    const p = new Path2D();
+    if (kind === 'dec') { p.arc(C, C, R0 * .62, 0, 7); const n = 6 + (r() * 4 | 0);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r() * .5, d = R0 * (.35 + r() * .2), rr = R0 * (.34 + r() * .16);
+        p.moveTo(C + Math.cos(a) * d + rr, C + Math.sin(a) * d); p.arc(C + Math.cos(a) * d, C + Math.sin(a) * d, rr, 0, 7); } }
+    else if (kind === 'con') { const m = 11 + (r() * 6 | 0);
+      for (let j = 0; j < m * 2; j++) { const a = j / (m * 2) * 6.283 + (r() - .5) * .15, rr = R0 * (j % 2 ? .5 + r() * .12 : .86 + r() * .14);
+        j ? p.lineTo(C + Math.cos(a) * rr, C + Math.sin(a) * rr) : p.moveTo(C + Math.cos(a) * rr, C + Math.sin(a) * rr); } p.closePath(); }
+    else { const m = 8 + (r() * 3 | 0); for (let j = 0; j < m; j++) { const a = j / m * 6.283 + (r() - .5) * .4, rr = R0 * (.68 + r() * .3);
+        j ? p.lineTo(C + Math.cos(a) * rr, C + Math.sin(a) * rr) : p.moveTo(C + Math.cos(a) * rr, C + Math.sin(a) * rr); } p.closePath(); }
+    return p;
+  }
+  function light(c, strength) {
+    const g = c.createRadialGradient(C + L.x * R0 * .45, C + L.y * R0 * .45, 0, C, C, R0 * 1.15);
+    g.addColorStop(0, `rgba(255,250,215,${.32 * strength})`); g.addColorStop(.45, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${.5 * strength + .1})`);
+    c.fillStyle = g; c.fillRect(0, 0, SZ, SZ);
+  }
+  function build(kind, col, hgt) {
+    const path = shapePath(kind), eo = mk(), ir = mk(), e = eo.getContext('2d'), i = ir.getContext('2d');
+    // EO
+    e.fillStyle = `rgb(${col})`; e.fill(path); e.save(); e.clip(path);
+    if (kind === 'dec') for (let k = 0; k < 110; k++) { const a = r() * 6.283, d = Math.sqrt(r()) * R0, s = r() < .5 ? 1.25 : .72;
+      e.fillStyle = `rgba(${col[0] * s | 0},${col[1] * s | 0},${col[2] * s | 0},.7)`; e.beginPath(); e.arc(C + Math.cos(a) * d, C + Math.sin(a) * d, 2 + r() * 4, 0, 7); e.fill(); }
+    else if (kind === 'con') { e.lineCap = 'round';
+      for (let k = 0; k < 46; k++) { const a = r() * 6.283, d0 = r() * R0 * .2, d1 = R0 * (.5 + r() * .5), s = r() < .55 ? 1.35 : .7;
+        e.strokeStyle = `rgba(${col[0] * s | 0},${col[1] * s | 0},${col[2] * s | 0},.75)`; e.lineWidth = 1.5 + r() * 2.5;
+        e.beginPath(); e.moveTo(C + Math.cos(a) * d0, C + Math.sin(a) * d0); e.lineTo(C + Math.cos(a) * d1, C + Math.sin(a) * d1); e.stroke(); }
+      e.fillStyle = `rgba(${col[0] * .6 | 0},${col[1] * .6 | 0},${col[2] * .6 | 0},.9)`; e.beginPath(); e.arc(C, C, 3, 0, 7); e.fill(); }
+    else for (let k = 0; k < 40; k++) { const s = .8 + r() * .4, lic = r() < .2;
+      e.fillStyle = lic ? 'rgba(150,160,90,.5)' : `rgba(${col[0] * s | 0},${col[1] * s | 0},${col[2] * s | 0},.6)`;
+      e.beginPath(); e.arc(C + (r() - .5) * R0 * 1.6, C + (r() - .5) * R0 * 1.6, 2 + r() * 5, 0, 7); e.fill(); }
+    light(e, kind === 'stone' ? 1.25 * day + .2 : day); e.restore();
+    e.strokeStyle = 'rgba(0,0,0,.35)'; e.lineWidth = 1.5; e.stroke(path);
+    // IR (white-hot grayscale)
+    const base = kind === 'stone' ? rockT : warmGround - .14 + r() * .04;
+    const g = clamp(base, 0, 1) * 255 | 0; i.fillStyle = `rgb(${g},${g},${g})`; i.fill(path); i.save(); i.clip(path);
+    for (let k = 0; k < 50; k++) { const v = clamp(base + (r() - .5) * .06, 0, 1) * 255 | 0;
+      i.fillStyle = `rgba(${v},${v},${v},.6)`; i.beginPath(); i.arc(C + (r() - .5) * R0 * 1.8, C + (r() - .5) * R0 * 1.8, 2 + r() * 5, 0, 7); i.fill(); }
+    if (tod === 'day') { const lg = i.createLinearGradient(C + L.x * R0, C + L.y * R0, C - L.x * R0, C - L.y * R0);
+      lg.addColorStop(0, `rgba(255,255,255,${kind === 'stone' ? .2 : .1})`); lg.addColorStop(1, 'rgba(0,0,0,.1)'); i.fillStyle = lg; i.fillRect(0, 0, SZ, SZ); }
+    i.restore();
+    // cast shadow: silhouette smeared along the sun vector
+    const off = { x: sun.x * hgt * R0, y: sun.y * hgt * R0 }, pad = Math.ceil(Math.max(Math.abs(off.x), Math.abs(off.y))) + 2;
+    const sh = document.createElement('canvas'); sh.width = sh.height = SZ + pad * 2; const s = sh.getContext('2d');
+    s.fillStyle = '#000'; const steps = Math.max(2, Math.ceil(Math.hypot(off.x, off.y)));
+    for (let k = 0; k <= steps; k++) { const t = k / steps, sc = 1 - t * (kind === 'con' ? .85 : kind === 'dec' ? .55 : .3); s.setTransform(sc, 0, 0, sc, pad + off.x * t + C * (1 - sc), pad + off.y * t + C * (1 - sc)); s.fill(path); }
+    list.push({ eo, ir, sh, half: (SZ / 2) / R0, shHalf: (SZ / 2 + pad) / R0 });
+  }
+  DEC.forEach(c => build('dec', c, 2.6)); CON.forEach(c => build('con', c, 3.4)); STN.forEach(c => build('stone', c, .7));
+  return { list, NDEC: DEC.length, CON0: DEC.length, NCON: CON.length, ST0: DEC.length + CON.length, NST: STN.length };
+}
+function drawItem(c, sp, x, y, rad, img) { if (!rad) return; const h = (img === sp.sh ? sp.shHalf : sp.half) * rad; c.drawImage(img, x - h, y - h, h * 2, h * 2); }
+function bakeItems(ex, ix, it, spr, sun) {
+  const order = []; for (let i = 0; i < it.NI; i++) order.push(i);
+  order.sort((a, b) => (it.s[b] >= spr.ST0) - (it.s[a] >= spr.ST0) || it.r[a] - it.r[b]);
+  for (const [c, a, key] of [[ex, sun.a, 'eo'], [ix, sun.ia, 'ir']]) {
+    if (a > 0) { c.globalAlpha = a; for (const i of order) { const sp = spr.list[it.s[i]]; drawItem(c, sp, it.x[i], it.y[i], it.r[i], sp.sh); } }
+    c.globalAlpha = 1; for (const i of order) { const sp = spr.list[it.s[i]]; drawItem(c, sp, it.x[i], it.y[i], it.r[i], sp[key]); }
+  }
+}
+function visibleItems(cx, cy, vr) {
+  const it = world.items, b0x = clamp((cx - vr) / it.BS | 0, 0, it.NB - 1), b1x = clamp((cx + vr) / it.BS | 0, 0, it.NB - 1);
+  const b0y = clamp((cy - vr) / it.BS | 0, 0, it.NB - 1), b1y = clamp((cy + vr) / it.BS | 0, 0, it.NB - 1), out = [];
+  for (let by = b0y; by <= b1y; by++) for (let bx = b0x; bx <= b1x; bx++) { const b = it.buckets[by * it.NB + bx]; for (let j = 0; j < b.length; j++) out.push(b[j]); }
+  return out;
+}
+
+// ---------- scenario ----------
+const PROFILES = [
+  { who: 'Day hiker, 58 y/o male', wear: 'red rain jacket, grey pack', col: '#d8322c', clue: { name: 'trekking pole', col: '#c0c0c0' },
+    note: 'Experienced but overdue; likely to stay near trails or drainages if injured.' },
+  { who: 'Child, 9 y/o', wear: 'yellow t-shirt, blue jeans', col: '#f2d23a', clue: { name: 'small blue sneaker', col: '#3a6ad8' },
+    note: 'Young children often hide or shelter under trees; may not respond to calls.' },
+  { who: 'Adult, 74 y/o, dementia', wear: 'light blue cardigan', col: '#8fb8e8', clue: { name: 'reading glasses case', col: '#8a5a2a' },
+    note: 'Tends to travel in a straight line until stopped by vegetation or terrain; often found close to a road or track.' },
+];
+const DIFF = [
+  { name: 'TRAINEE', deer: 3, rocks: 6, offMin: 20, offMax: 70, limit: 90, info: 'Subject close to the trail, few false contacts, generous time.' },
+  { name: 'STANDARD', deer: 6, rocks: 12, offMin: 40, offMax: 150, limit: 70, info: 'Typical search. More wildlife and warm rocks to sort through.' },
+  { name: 'HARD', deer: 9, rocks: 20, offMin: 80, offMax: 260, limit: 55, info: 'Subject far off trail under canopy. Short time limit.' },
+];
+let S = null; // game state
+
+function newScenario(tod, dif, seedIn) {
+  const seed = seedIn ?? ((Math.random() * 1e9) | 0);
+  const w = buildWorld(seed, tod); world = w;
+  const r = w.r, D = DIFF[dif];
+  const prof = PROFILES[(r() * PROFILES.length) | 0];
+  const ents = [];
+  // subject: leaves the trail somewhere 350-1000 m along
+  let k = 1; const target = 350 + r() * 650;
+  while (k < w.main.length - 2 && w.trailLen[k] < target) k++;
+  const a = w.main[k], b = w.main[k + 1];
+  const tx = b.x - a.x, ty = b.y - a.y, tl = Math.hypot(tx, ty) || 1;
+  let sx, sy, tries = 0;
+  do { const side = r() < .5 ? -1 : 1, off = lerp(D.offMin, D.offMax, r());
+    const along = r();
+    sx = clamp(a.x + tx * along + (-ty / tl) * off * side, 30, W - 30);
+    sy = clamp(a.y + ty * along + (tx / tl) * off * side, 30, W - 180); tries++;
+  } while ((w.isWater(sx, sy) || (dif === 2 && w.canopy(sx, sy) < .3 && tries < 40)) && tries < 80);
+  ents.push({ kind: 'subject', x: sx, y: sy, heat: 1, r: .45, col: prof.col, rot: r() * 6 });
+  // clue on trail near departure, second clue halfway
+  ents.push({ kind: 'clue', name: prof.clue.name, x: a.x + tx * .5 + 1.5, y: a.y + ty * .5, heat: .5, r: .25, col: prof.clue.col, rot: r() * 6 });
+  if (dif < 2) ents.push({ kind: 'clue', name: 'snack wrapper', x: lerp(a.x, sx, .5), y: lerp(a.y, sy, .5), heat: .45, r: .18, col: '#e88a2a', rot: 0 });
+  const rnd = () => ({ x: 60 + r() * (W - 120), y: 60 + r() * (W - 260) });
+  for (let i = 0; i < D.deer; i++) { const p = rnd(); if (w.isWater(p.x, p.y)) continue;
+    ents.push({ kind: 'deer', x: p.x, y: p.y, heat: .86, r: .7, col: '#7a5a3a', rot: r() * 6, vx: 0, vy: 0, t: 0 }); }
+  for (let i = 0; i < D.rocks; i++) { const p = rnd(); if (w.isWater(p.x, p.y)) continue;
+    ents.push({ kind: 'rock', x: p.x, y: p.y, heat: tod === 'day' ? .7 : .74, r: .5 + r() * .5, col: '#8a8680', rot: r() * 6 }); }
+  // campsite with two hikers (not the subject)
+  const ci = 30 + (r() * 25 | 0), cp = w.main[Math.min(ci, w.main.length - 1)];
+  const cx = cp.x + 25, cy = cp.y + 10;
+  ents.push({ kind: 'tent', x: cx, y: cy, heat: .55, r: 1.4, col: '#3a8a4a', rot: .4 });
+  ents.push({ kind: 'hiker', x: cx + 3, y: cy + 2, heat: 1, r: .4, col: '#e0802a', rot: 0 });
+  ents.push({ kind: 'hiker', x: cx + 3.8, y: cy + .4, heat: 1, r: .4, col: '#4a5ad0', rot: 1 });
+  ents.push({ kind: 'fire', x: cx + 5, y: cy + 4, heat: 1.2, r: .6, col: '#555', rot: 0 });
+  ents.push({ kind: 'car', x: w.home.x + 14, y: w.home.y, heat: .5, r: 2.2, col: '#d0d0d8', rot: 0 });
+
+  // clear vegetation/boulders out from under scenario objects, then bake terrain
+  { const it = w.items;
+    for (const e of ents) { const big = e.kind === 'tent' || e.kind === 'fire' || e.kind === 'car', R = big ? 6 : 1.5;
+      for (const i of visibleItems(e.x, e.y, R + 5)) { const dd = Math.hypot(it.x[i] - e.x, it.y[i] - e.y);
+        if (it.s[i] >= w.spr.ST0 ? dd < R + it.r[i] + 1 : (big && dd < R + 2)) it.r[i] = 0; } }
+    bakeItems(w.eo.getContext('2d'), w.ir.getContext('2d'), it, w.spr, w.sun);
+    w.ov.getContext('2d').drawImage(w.eo, 0, 0, 600, 600); }
+  const windDir = r() * Math.PI * 2, windSpd = 1.5 + r() * (dif + 1) * 2.5;
+  S = {
+    mode: 'sar', tod, dif, D, prof, ents, seed,
+    wind: { x: Math.sin(windDir) * windSpd, y: -Math.cos(windDir) * windSpd, spd: windSpd, dir: windDir },
+    drone: { x: w.home.x, y: w.home.y, alt: 0, hdg: 0, vx: 0, vy: 0, vz: 0, yawRate: 0, bat: 100,
+      mode: 'LANDED', zoom: 1, irMode: 0, gimbal: 0 },
+    t: 0, timeScale: 1, paused: false, landing: 0, swapT: 0,
+    plan: [], planIdx: 0, pattern: null,
+    cov: new Float32Array(GN * GN),
+    marks: [], track: [], searched: 0, falseMarks: 0, cluesFound: 0, batteries: 1, dist: 0, found: false, over: false,
+  };
+  logs.length = 0;
+  log(`Incident: missing person. LKP at trailhead. Wind ${windSpd.toFixed(1)} m/s from ${compass(windDir + Math.PI)}.`);
+  log('Aircraft on the pad. Climb (R / right stick up) to take off.', 'warn');
+}
+function compass(a) { const d = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']; a = ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); return d[Math.round(a / (Math.PI / 4)) % 8]; }
+
+// ---------- log ----------
+const logs = [];
+function log(msg, cls = '') { if (S && S.mute) return; logs.push({ msg, cls, t: S ? S.t : 0 }); if (logs.length > 6) logs.shift(); renderLog(); }
+function renderLog() { $('log').innerHTML = logs.slice(isTouch ? (layout === 'tac' ? -1 : -2) : 0).map(l => `<div class="${l.cls}">${fmtClock(l.t)} ${l.msg}</div>`).join(''); }
+function fmtClock(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `T+${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; }
+
+// ---------- camera ----------
+const HFOV = 72 * Math.PI / 180;
+const feed = $('feed'), fx = feed.getContext('2d');
+let VW = 0, VH = 0, DPR = 1, CW = 0, CH = 0, layout = 'tac', cc = fx;
+const pip = $('pip'), pc = pip.getContext('2d');
+function setCam() {
+  if (layout === 'cam') { CW = VW; CH = VH; if (cc !== fx) { cc = fx; noisePat = detailPat = null; } return; }
+  const b = pip.getBoundingClientRect(); CW = Math.max(1, b.width); CH = Math.max(1, b.height);
+  if (pip.width !== Math.round(CW * DPR) || pip.height !== Math.round(CH * DPR)) { pip.width = Math.round(CW * DPR); pip.height = Math.round(CH * DPR); }
+  if (cc !== pc) { cc = pc; noisePat = detailPat = null; }
+}
+function setLayout(l) { layout = l; document.body.classList.toggle('tac', l === 'tac'); document.body.classList.toggle('cam', l === 'cam'); setCam(); }
+function resize() { DPR = Math.min(devicePixelRatio || 1, 2); VW = innerWidth; VH = innerHeight;
+  feed.width = VW * DPR; feed.height = VH * DPR; }
+addEventListener('resize', resize); resize();
+function footprint(d) { const fov = HFOV / d.zoom; const w = 2 * Math.max(d.alt, 2) * Math.tan(fov / 2); return { w, h: w * CH / CW, ppm: CW / w, sppm: 1280 / w }; }
+function screenToWorld(sx, sy) { const d = camObj(), k = footprint(d).ppm, h = d.hdg;
+  const dx = (sx - CW / 2) / k, dy = (sy - CH / 2) / k;
+  return { x: d.x + dx * Math.cos(h) - dy * Math.sin(h), y: d.y + dx * Math.sin(h) + dy * Math.cos(h) }; }
+
+// noise texture
+const noiseC = document.createElement('canvas'); noiseC.width = noiseC.height = 256;
+{ const c = noiseC.getContext('2d'), im = c.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  c.putImageData(im, 0, 0); }
+let noisePat = null, detailPat = null;
+const detailC = document.createElement('canvas'); detailC.width = detailC.height = 128;
+{ const c = detailC.getContext('2d'); c.fillStyle = '#808080'; c.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) { const v = 60 + Math.random() * 140 | 0; c.strokeStyle = `rgb(${v},${v},${v})`; c.lineWidth = 1 + Math.random();
+    const x = Math.random() * 128, y = Math.random() * 128, a = Math.random() * 6.28, l = 3 + Math.random() * 6;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } }
+
+// ---------- input ----------
+const keys = new Set();
+const stick = { L: { x: 0, y: 0 }, R: { x: 0, y: 0 } };
+addEventListener('keydown', e => {
+  if (!S || S.over || !$('menu').hidden || !$('brief').hidden) return;
+  const k = e.key.toLowerCase(); keys.add(k);
+  if (hiderRole()) { if (k === 'c') toggleProne(); if (k === 'b') useBlanket(); if (k === 'enter') hideReady();
+    if (k === 'p' || k === 'escape') togglePause(); if (k === ']') setTime(1); if (k === '[') setTime(-1);
+    if (k === 'm') $('mapwrap').classList.toggle('collapsed'); if (k === ' ' || k.startsWith('arrow')) e.preventDefault(); return; }
+  if (k === ' ') { e.preventDefault(); markAt(CW / 2, CH / 2); }
+  if (k === 't') toggleIR();
+  if (k === 'z') zoom(1.25); if (k === 'x') zoom(1 / 1.25);
+  if (k === 'g') toggleAuto();
+  if (k === 'h') rth();
+  if (k === 'l') land();
+  if (k === 'p' || k === 'escape') togglePause();
+  if (k === 'm') $('mapwrap').classList.toggle('collapsed');
+  if (k === ']') setTime(1); if (k === '[') setTime(-1);
+  if (k === 'v') setLayout(layout === 'tac' ? 'cam' : 'tac');
+  if (k === '-') setRange(1); if (k === '=' || k === '+') setRange(-1);
+  if ('1234'.includes(k)) selectPattern(['parallel', 'square', 'sector', 'goto'][+k - 1]);
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+feed.addEventListener('wheel', e => { e.preventDefault(); if (!S) return; if (hiderRole()) S.hcam.alt = clamp(S.hcam.alt * (e.deltaY < 0 ? .9 : 1.1), 15, 80); else if (layout === 'cam') zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); else setRange(e.deltaY < 0 ? -1 : 1); }, { passive: false });
+feed.addEventListener('pointerdown', e => { if (!S || S.over) return;
+  if (layout === 'cam') return markAt(e.clientX, e.clientY);
+  if (pendingPattern) { const p = tacToWorld(e.clientX, e.clientY); buildPlan(pendingPattern, clamp(p.x, 0, W), clamp(p.y, 0, W)); } });
+pip.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); if (S) zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+pip.addEventListener('pointerdown', e => { e.stopPropagation(); if (!S || S.over) return; const b = pip.getBoundingClientRect(); markAt(e.clientX - b.left, e.clientY - b.top); });
+$('pipSwap').onclick = e => { e.stopPropagation(); setLayout('cam'); };
+$('bView').onclick = () => setLayout(layout === 'tac' ? 'cam' : 'tac');
+$('bRngIn').onclick = $('tRngIn').onclick = () => setRange(-1); $('bRngOut').onclick = $('tRngOut').onclick = () => setRange(1);
+function bindStick(el, s) {
+  const knob = el.querySelector('i'); let pid = null;
+  const upd = e => { const b = el.getBoundingClientRect(); let x = (e.clientX - b.left - b.width / 2) / (b.width / 2), y = (e.clientY - b.top - b.height / 2) / (b.height / 2);
+    const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } s.x = x; s.y = y; knob.style.transform = `translate(${x * 39}px,${y * 39}px)`; };
+  el.addEventListener('pointerdown', e => { pid = e.pointerId; el.setPointerCapture(pid); upd(e); e.stopPropagation(); });
+  el.addEventListener('pointermove', e => { if (e.pointerId === pid) upd(e); });
+  const end = e => { if (e.pointerId !== pid) return; pid = null; s.x = s.y = 0; knob.style.transform = ''; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+bindStick($('stickL'), stick.L); bindStick($('stickR'), stick.R);
+$('tIR').onclick = toggleIR; $('tZin').onclick = () => zoom(1.4); $('tZout').onclick = () => zoom(1 / 1.4);
+$('tMark').onclick = () => markAt(CW / 2, CH / 2); $('tAuto').onclick = toggleAuto; $('tLand').onclick = land;
+$('bPause').onclick = togglePause; $('bTime').onclick = () => setTime(1);
+$('bHelp').onclick = () => { if (S.opp === 'net') return log('Pause is disabled in online matches.'); if (!S.paused) togglePause(); showMenu(true); };
+$('hRun').onclick = () => { S.runToggle = !S.runToggle; $('hRun').classList.toggle('on', S.runToggle); };
+$('hProne').onclick = () => toggleProne(); $('hBlanket').onclick = () => useBlanket(); $('hReady').onclick = () => hideReady();
+$('mapToggle').onclick = () => $('mapwrap').classList.toggle('collapsed');
+$('mapwrap').querySelector('h3').onclick = e => { if (e.target.id !== 'mapToggle') $('mapwrap').classList.toggle('collapsed'); };
+$('bRTH').onclick = rth; $('bClear').onclick = () => { S.plan = []; S.planIdx = 0; if (S.drone.mode === 'AUTO') S.drone.mode = 'MANUAL'; info('Plan cleared.'); };
+$('bExec').onclick = () => { if (!S.plan.length) return info('No plan. Select a pattern and tap the map.');
+  if (S.drone.mode === 'LANDED') return info('Take off first (climb).'); S.drone.mode = 'AUTO'; S.planIdx = 0; log(`Executing ${S.pattern} pattern — ${S.plan.length} waypoints.`); };
+document.querySelectorAll('[data-pat]').forEach(b => b.onclick = () => selectPattern(b.dataset.pat));
+function info(t) { $('planinfo').textContent = t; }
+
+function toggleIR() { const d = S.drone; d.irMode = (d.irMode + 1) % 3; log(['EO (daylight) camera', 'IR white-hot', 'IR black-hot'][d.irMode]); }
+function zoom(f) { const d = S.drone; d.zoom = clamp(d.zoom * f, 1, 16); }
+function toggleAuto() { const d = S.drone; if (d.mode === 'LANDED') return;
+  if (d.mode === 'AUTO') { d.mode = 'MANUAL'; log('Manual control.'); }
+  else if (S.plan.length) { d.mode = 'AUTO'; log('Resuming planned pattern.'); } else log('No plan loaded.', 'warn'); }
+function rth() { const d = S.drone; if (d.mode === 'LANDED') return; d.mode = 'RTH'; log('Return to home.', 'warn'); }
+function land() { const d = S.drone; if (d.mode === 'LANDED') return;
+  if (Math.hypot(d.x - world.home.x, d.y - world.home.y) > 15) return log('Not over the launch pad — use RTH first.', 'warn');
+  d.mode = 'LANDING'; log('Landing for battery swap.'); }
+function togglePause() { if (!S || S.opp === 'net') return; S.paused = !S.paused; $('bPause').classList.toggle('on', S.paused); $('bPause').textContent = S.paused ? 'RESUME' : 'PAUSE'; }
+const SCALES = [1, 2, 4, 8];
+function setTime(dir) { if (S.opp === 'net') return; let i = SCALES.indexOf(S.timeScale) + dir; if (i >= SCALES.length) i = 0; if (i < 0) i = 0; S.timeScale = SCALES[i]; $('bTime').textContent = `TIME ${S.timeScale}x`; }
+
+// ---------- mission planning ----------
+let pendingPattern = null;
+function selectPattern(p) { if (pendingPattern === p && arguments.length < 2) { pendingPattern = null; document.querySelectorAll('[data-pat]').forEach(b => b.classList.remove('on')); return info('Pattern placement cancelled.'); }
+  pendingPattern = p;
+  document.querySelectorAll('[data-pat]').forEach(b => b.classList.toggle('on', b.dataset.pat === p));
+  const fp = footprint({ alt: Math.max(S.drone.alt, 60), zoom: 1 });
+  info({ parallel: `Parallel track: 400×400 m box, track spacing ${(fp.w * .7).toFixed(0)} m (70% of footprint at ${Math.max(S.drone.alt, 60).toFixed(0)} m AGL). Tap the map to place its center.`,
+    square: 'Expanding square: spirals outward from a point. Best when a clue or a likely spot is known. Tap map.',
+    sector: 'Sector search: three passes through a point at 120° offsets. Good for a high-probability point. Tap map.',
+    goto: 'Go-to: fly directly to a point and hold. Tap map.' }[p]); }
+const mapC = $('map'), mx = mapC.getContext('2d');
+mapC.addEventListener('pointerdown', e => { e.stopPropagation(); if (!pendingPattern || !S) return;
+  const b = mapC.getBoundingClientRect(); const x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * W;
+  buildPlan(pendingPattern, x, y); if (isTouch) setTimeout(() => $('mapwrap').classList.add('collapsed'), 600); });
+function buildPlan(p, cx, cy) {
+  const alt = Math.max(S.drone.alt, 60), s = footprint({ alt, zoom: 1 }).w * .7, pts = [];
+  if (p === 'parallel') { const half = 200; let dir = 1;
+    for (let x = cx - half; x <= cx + half + 1; x += s) { pts.push({ x, y: cy - half * dir }, { x, y: cy + half * dir }); dir = -dir; } }
+  else if (p === 'square') { let x = cx, y = cy, leg = s, d = 0; pts.push({ x, y });
+    const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    while (leg < 420) { for (let j = 0; j < 2; j++) { x += dirs[d][0] * leg; y += dirs[d][1] * leg; pts.push({ x, y }); d = (d + 1) % 4; } leg += s; } }
+  else if (p === 'sector') { const R = 180; for (let j = 0; j < 3; j++) { const a = j * 2 * Math.PI / 3;
+      pts.push({ x: cx - Math.sin(a) * R, y: cy + Math.cos(a) * R }, { x: cx + Math.sin(a) * R, y: cy - Math.cos(a) * R }, { x: cx + Math.sin(a + 2.1) * R * .5 + Math.sin(a) * R, y: cy - Math.cos(a + 2.1) * R * .5 - Math.cos(a) * R }); }
+    pts.push({ x: cx, y: cy }); }
+  else pts.push({ x: cx, y: cy });
+  pendingPattern = null; document.querySelectorAll('[data-pat]').forEach(b => b.classList.remove('on'));
+  S.plan = pts.map(q => ({ x: clamp(q.x, 10, W - 10), y: clamp(q.y, 10, W - 10), alt })); S.planIdx = 0; S.pattern = p;
+  let len = 0, px = S.drone.x, py = S.drone.y; for (const q of S.plan) { len += Math.hypot(q.x - px, q.y - py); px = q.x; py = q.y; }
+  const mins = len / 8 / 60;
+  info(`${p.toUpperCase()}: ${S.plan.length} wpts, ${(len / 1000).toFixed(2)} km, ≈${mins.toFixed(1)} min at 8 m/s, ${alt.toFixed(0)} m AGL. Press EXECUTE (or G).`);
+}
+
+// ---------- marking / identification ----------
+function markAt(sx, sy) {
+  if (hiderRole() || S.waitGo) return;
+  const d = S.drone; if (d.alt < 3) return;
+  const p = screenToWorld(sx, sy), fp = footprint(d);
+  let best = null, bd = Math.max(3, 18 / fp.ppm);
+  for (const e of S.ents) { const dd = Math.hypot(e.x - p.x, e.y - p.y) - e.r; if (dd < bd) { bd = dd; best = e; } }
+  const mark = { x: p.x, y: p.y, kind: 'unk' }; S.marks.push(mark);
+  if (!best || best.kind === 'car') { S.falseMarks++; log('Mark: nothing of interest at that location.', 'bad'); return; }
+  const occ = visibility(best);
+  if (occ < .25) { log('Mark: canopy obstructing — try IR, a lower altitude, or a different angle.', 'warn'); return; }
+  if (fp.sppm < 6) { log(`Mark: contact unresolved (${fp.sppm.toFixed(1)} px/m). Descend or zoom to ID.`, 'warn'); mark.kind = 'pending'; return; }
+  mark.kind = best.kind;
+  const g = grid(p.x, p.y);
+  switch (best.kind) {
+    case 'subject': S.found = true; mark.kind = 'subject';
+      log(`SUBJECT LOCATED at ${g}. Relaying to ground team.`, 'good'); endMission(true); break;
+    case 'clue': if (!best.found) { best.found = true; S.cluesFound++; log(`CLUE: ${best.name} at ${g}. Consider an expanding square here.`, 'good'); }
+      else log(`Clue already logged (${best.name}).`); break;
+    case 'deer': S.falseMarks++; log('Contact ID: deer. Not the subject.', 'bad'); break;
+    case 'rock': S.falseMarks++; log('Contact ID: sun-warmed rock (thermal false positive).', 'bad'); break;
+    case 'hider': S.found = true; log(`HIDER TAGGED at ${g}.`, 'good'); netSend({ t: 'end', sw: true }); endHS(true); break;
+    case 'hiker': case 'tent': case 'fire': if (S.mode === 'hs') { log('Contact ID: campers at their tent — not the hider.'); break; } log('Contact ID: campsite, two adults. Ground team reports: "saw someone heading off-trail toward the ' + compass(Math.atan2(S.ents[0].x - best.x, -(S.ents[0].y - best.y))) + '."', 'good'); break;
+  }
+}
+function visibility(e) { const c = world.canopy(e.x, e.y), ir = S.drone.irMode > 0;
+  let v = 1 - c * (ir ? .55 : .9);
+  if (!ir) v *= S.tod === 'day' ? 1 : S.tod === 'dusk' ? .45 : .08;
+  return clamp(v, 0, 1); }
+function grid(x, y) { return `${String(500000 + Math.round(x)).slice(1)} ${String(500000 + Math.round(W - y)).slice(1)}`; }
+
+// ---------- simulation ----------
+const MAXSPD = 14, CRUISE = 8;
+function step(dt) {
+  const d = S.drone; S.t += dt; S.mute = false;
+  if (S.mode === 'hs') { updateHS(dt); if (S.over) return; if (S.opp === 'net' && S.role === 'hider') return netFollowDrone(dt); }
+  S.mute = hiderRole();
+  // inputs
+  let fwd = 0, str = 0, yaw = 0, clm = 0;
+  if (keys.has('w')) fwd += 1; if (keys.has('s')) fwd -= 1; if (keys.has('d')) str += 1; if (keys.has('a')) str -= 1;
+  if (keys.has('e')) yaw += 1; if (keys.has('q')) yaw -= 1; if (keys.has('r')) clm += 1; if (keys.has('f')) clm -= 1;
+  fwd += -stick.L.y; str += stick.L.x; yaw += stick.R.x; clm += -stick.R.y;
+  if (hiderRole()) fwd = str = yaw = clm = 0;
+  const manualInput = Math.abs(fwd) + Math.abs(str) > .15;
+  if (d.mode === 'LANDED') {
+    if (S.swapT > 0) { S.swapT -= dt; if (S.swapT <= 0) { d.bat = 100; S.batteries++; log('Fresh battery installed. Ready for takeoff.', 'good'); } }
+    else if (clm > .3 && S.mode === 'hs' && S.phase === 'hide') { if (!S.hsWarn) { S.hsWarn = true; log('Grounded until the hider\'s head start ends.', 'warn'); } }
+    else if (clm > .3) { d.mode = 'MANUAL'; log('Takeoff. Climbing.'); }
+    return; }
+  if ((d.mode === 'AUTO' || d.mode === 'RTH') && manualInput) { d.mode = 'MANUAL'; log('Pilot override — manual control.', 'warn'); }
+  let tvx = 0, tvy = 0, talt = null;
+  if (d.mode === 'MANUAL') {
+    const sp = MAXSPD; tvx = (Math.sin(d.hdg) * fwd + Math.cos(d.hdg) * str) * sp; tvy = (-Math.cos(d.hdg) * fwd + Math.sin(d.hdg) * str) * sp;
+    d.yawRate = lerp(d.yawRate, yaw * 1.4, 1 - Math.exp(-dt * 6));
+  } else if (d.mode === 'AUTO' || d.mode === 'RTH') {
+    const wp = d.mode === 'RTH' ? { x: world.home.x, y: world.home.y, alt: Math.max(d.alt, 50) } : S.plan[S.planIdx];
+    if (!wp) { d.mode = 'MANUAL'; log('Pattern complete. Holding.', 'good'); }
+    else { const dx = wp.x - d.x, dy = wp.y - d.y, dist = Math.hypot(dx, dy);
+      const sp = Math.min(CRUISE, dist * .5 + .5); tvx = dx / dist * sp; tvy = dy / dist * sp; talt = wp.alt;
+      const want = Math.atan2(dx, -dy); let dh = ((want - d.hdg + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      d.yawRate = clamp(dh * 1.5, -1, 1) + yaw * 1.2;
+      if (dist < 4) { if (d.mode === 'RTH') { d.mode = 'LANDING'; log('Over home. Auto-landing.'); } else { S.planIdx++; if (S.planIdx >= S.plan.length) { d.mode = 'MANUAL'; log('Pattern complete. Holding position.', 'good'); } } } }
+  } else if (d.mode === 'LANDING') { d.yawRate = 0; talt = 0; }
+  d.hdg += d.yawRate * dt;
+  // velocity with acceleration limits + wind gust disturbance
+  const ac = 1 - Math.exp(-dt * 1.6);
+  const gust = Math.sin(S.t * .7) * .5 + Math.sin(S.t * 1.9) * .3;
+  d.vx = lerp(d.vx, tvx, ac) + S.wind.x * .05 * gust * dt * 10; d.vy = lerp(d.vy, tvy, ac) + S.wind.y * .05 * gust * dt * 10;
+  if (talt !== null && clm === 0) d.vz = lerp(d.vz, clamp((talt - d.alt) * .6, -3, 4), 1 - Math.exp(-dt * 3));
+  else d.vz = lerp(d.vz, clm * 4, 1 - Math.exp(-dt * 3));
+  d.x = clamp(d.x + d.vx * dt, 0, W); d.y = clamp(d.y + d.vy * dt, 0, W);
+  d.alt = clamp(d.alt + d.vz * dt, 0, 121.9);
+  S.dist += Math.hypot(d.vx, d.vy) * dt;
+  if (S.t - (S.lastTrack || 0) > 2 && d.mode !== 'LANDED') { S.lastTrack = S.t; S.track.push({ x: d.x, y: d.y }); if (S.track.length > 3000) S.track.shift(); }
+  if (d.alt >= 121.8 && clm > 0 && !S.ceilWarn) { S.ceilWarn = true; log('Altitude ceiling 400 ft AGL (Part 107 limit).', 'warn'); }
+  if (d.alt < 121) S.ceilWarn = false;
+  if (d.mode === 'LANDING' && d.alt < .3) { d.alt = 0; d.vx = d.vy = d.vz = 0; d.mode = 'LANDED';
+    if (Math.hypot(d.x - world.home.x, d.y - world.home.y) < 20) { S.swapT = 25; log('Landed. Battery swap (25 s)...'); } else log('Landed away from home!', 'bad'); }
+  if (d.alt < .3 && d.mode === 'MANUAL' && clm < 0) { d.mode = 'LANDED'; d.alt = 0; d.vx = d.vy = 0;
+    if (Math.hypot(d.x - world.home.x, d.y - world.home.y) < 20) { S.swapT = 25; log('Landed at home. Battery swap (25 s)...'); } else log('Landed in the field — aircraft stranded.', 'bad'); }
+  // battery
+  const spd = Math.hypot(d.vx, d.vy), airspd = Math.hypot(d.vx - S.wind.x, d.vy - S.wind.y);
+  const drain = .075 + .035 * (airspd / MAXSPD) ** 2 + .02 * Math.max(0, d.vz) / 4 + (S.tod === 'night' ? .008 : 0);
+  d.bat = Math.max(0, d.bat - drain * dt);
+  const homeD = Math.hypot(d.x - world.home.x, d.y - world.home.y);
+  const needed = (homeD / CRUISE + d.alt / 3 + 20) * .1; // % needed to get home with margin
+  if (d.bat < needed + 4 && d.mode !== 'RTH' && d.mode !== 'LANDING' && !S.lowBatRTH) { S.lowBatRTH = true; d.mode = 'RTH'; log('LOW BATTERY — automatic return to home.', 'bad'); }
+  if (d.bat > needed + 10) S.lowBatRTH = false;
+  if (d.bat <= 0 && d.mode !== 'LANDED') { d.mode = 'LANDING'; log('Battery depleted — forced landing.', 'bad'); }
+  // signal / failsafe
+  S.signal = clamp(1 - (homeD - 900) / 900, 0, 1) * clamp(.4 + d.alt / 60, 0, 1);
+  if (S.signal < .05 && d.mode !== 'RTH' && d.mode !== 'LANDING') { d.mode = 'RTH'; log('LINK LOST — failsafe return to home.', 'bad'); }
+  // coverage (probability of detection)
+  if (d.alt > 5) { const fp = footprint(d), rad = Math.min(fp.w, fp.h) / 2;
+    const gx0 = clamp((d.x - rad) / G | 0, 0, GN - 1), gx1 = clamp((d.x + rad) / G | 0, 0, GN - 1);
+    const gy0 = clamp((d.y - rad) / G | 0, 0, GN - 1), gy1 = clamp((d.y + rad) / G | 0, 0, GN - 1);
+    const res = clamp((fp.sppm - 2) / 8, 0, 1), ir = d.irMode > 0, light = ir ? 1 : S.tod === 'day' ? 1 : S.tod === 'dusk' ? .45 : .08;
+    const motion = clamp(1 - (spd - 6) / 10, .3, 1);
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) {
+      const cx = gx * G + 2 - d.x, cy = gy * G + 2 - d.y; if (cx * cx + cy * cy > rad * rad) continue;
+      const i = gy * GN + gx, c = world.forest[i] < .25 ? 0 : world.forest[i];
+      const pod = res * light * motion * (1 - c * (ir ? .55 : .9)) * dt * 1.2;
+      S.cov[i] = 1 - (1 - S.cov[i]) * (1 - clamp(pod, 0, 1)); } }
+  // deer wander
+  for (const e of S.ents) if (e.kind === 'deer') { e.t -= dt; if (e.t <= 0) { e.t = 3 + Math.random() * 8;
+      const m = Math.random() < .5 ? 0 : .6; const a = Math.random() * 6.28; e.vx = Math.sin(a) * m; e.vy = -Math.cos(a) * m; if (m) e.rot = a; }
+    e.x = clamp(e.x + e.vx * dt, 5, W - 5); e.y = clamp(e.y + e.vy * dt, 5, W - 5); }
+  // planned waypoint advance skip when in manual
+  if (S.mode !== 'hs' && S.t > S.D.limit * 60 && !S.over) { log('Operational period ended.', 'bad'); endMission(false); }
+}
+
+// ---------- rendering ----------
+function drawFeed() {
+  const d = camObj(), fp = footprint(d), k = fp.ppm, ir = d.irMode > 0, sun = world.sun;
+  const c = cc; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.fillStyle = '#000'; c.fillRect(0, 0, CW, CH);
+  const vr = Math.hypot(fp.w, fp.h) / 2 + 8;
+  let vis = visibleItems(d.x, d.y, vr);
+  const vector = vis.length < 1800;
+  c.save(); c.translate(CW / 2, CH / 2); c.rotate(-d.hdg); c.scale(k, k); c.translate(-d.x, -d.y);
+  c.imageSmoothingEnabled = true;
+  { const img = vector ? (ir ? world.irG : world.eoG) : (ir ? world.ir : world.eo);
+    const x0 = clamp(Math.floor(d.x - vr), 0, W - 1), y0 = clamp(Math.floor(d.y - vr), 0, W - 1);
+    const x1 = clamp(Math.ceil(d.x + vr), x0 + 1, W), y1 = clamp(Math.ceil(d.y + vr), y0 + 1, W);
+    c.drawImage(img, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0); }
+  if (k > 4) { // fine ground texture when low / zoomed
+    if (!detailPat) { detailPat = c.createPattern(detailC, 'repeat'); detailPat.setTransform(new DOMMatrix().scale(.06)); }
+    c.save(); c.globalAlpha = clamp((k - 4) / 12, 0, ir ? .25 : .5); c.globalCompositeOperation = 'overlay';
+    c.fillStyle = detailPat; c.fillRect(d.x - vr, d.y - vr, vr * 2, vr * 2); c.restore(); }
+  if (vector) drawPaths(c, ir);
+  // entities
+  for (const e of S.ents) {
+    if (Math.abs(e.x - d.x) > vr || Math.abs(e.y - d.y) > vr) continue;
+    const cov = world.canopy(e.x, e.y), a = vector ? 1 : clamp(1 - cov * (ir ? .55 : .9), 0, 1);
+    if (a > .02) drawEnt(c, e, ir, k, a);
+  }
+  if (vector) { // individual trees, shrubs, boulders with cast shadows
+    const spl = world.spr.list;
+    vis = vis.filter(i => Math.abs(world.items.x[i] - d.x) < vr && Math.abs(world.items.y[i] - d.y) < vr);
+    vis.sort((a, b) => (world.items.s[b] >= world.spr.ST0) - (world.items.s[a] >= world.spr.ST0) || world.items.r[a] - world.items.r[b]);
+    const sa = ir ? sun.ia : sun.a, it = world.items;
+    if (sa > 0) { c.globalAlpha = sa; for (const i of vis) { const sp = spl[it.s[i]]; drawItem(c, sp, it.x[i], it.y[i], it.r[i], sp.sh); } }
+    c.globalAlpha = ir ? .66 : 1; for (const i of vis) { const sp = spl[it.s[i]]; drawItem(c, sp, it.x[i], it.y[i], it.r[i], ir ? sp.ir : sp.eo); }
+    c.globalAlpha = 1;
+    if (ir) for (const e of S.ents) { // body heat leaking through gaps in the canopy
+      if (e.heat < .8 || Math.abs(e.x - d.x) > vr || Math.abs(e.y - d.y) > vr) continue;
+      const cv = world.canopy(e.x, e.y); if (cv > 0) drawEnt(c, e, ir, k, .3 * (1 - cv * .5) * (e.blanket ? .2 : 1)); }
+  }
+  if (hiderRole()) { drawEnt(c, S.hider, false, k, .9); drawDroneSprite(c); }
+  c.restore();
+  // colour grading / light
+  if (!ir && S.tod !== 'day') {
+    c.save(); c.globalCompositeOperation = 'multiply';
+    c.fillStyle = S.tod === 'dusk' ? 'rgb(205,170,180)' : hiderRole() ? 'rgb(70,80,112)' : 'rgb(26,32,48)'; c.fillRect(0, 0, CW, CH); c.restore();
+    if (S.tod === 'dusk') { c.fillStyle = 'rgba(30,30,70,.18)'; c.fillRect(0, 0, CW, CH); }
+    for (const e of S.ents) if (e.kind === 'fire') { const s = worldToScreen(e.x, e.y), R = (7 + Math.sin(S.t * 9) * .4) * k;
+      if (s.x < -R || s.y < -R || s.x > CW + R || s.y > CH + R) continue;
+      const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, R); g.addColorStop(0, 'rgba(255,170,80,.55)'); g.addColorStop(1, 'rgba(255,120,40,0)');
+      c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(s.x - R, s.y - R, R * 2, R * 2); c.restore(); }
+  } else if (!ir) { c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = 'rgba(255,236,200,.25)'; c.fillRect(0, 0, CW, CH); c.restore(); }
+  if (d.irMode === 2) { c.save(); c.globalCompositeOperation = 'difference'; c.fillStyle = '#fff'; c.fillRect(0, 0, CW, CH); c.restore(); }
+  // sensor noise, worse with weak link
+  if (!noisePat) noisePat = c.createPattern(noiseC, 'repeat');
+  const nz = hiderRole() ? .03 : (ir ? .1 : .05) + (1 - (S.signal ?? 1)) * .5;
+  c.save(); c.globalAlpha = nz; c.globalCompositeOperation = 'overlay'; c.translate(Math.random() * 256, Math.random() * 256);
+  c.fillStyle = noisePat; c.fillRect(-256, -256, CW + 512, CH + 512); c.restore();
+  if (!hiderRole() && (S.signal ?? 1) < .35 && Math.random() < .3) { c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(0, Math.random() * CH, CW, 2 + Math.random() * 20); }
+  const vg = c.createRadialGradient(CW / 2, CH / 2, Math.min(CW, CH) * .35, CW / 2, CH / 2, Math.max(CW, CH) * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = vg; c.fillRect(0, 0, CW, CH);
+  // marks in view
+  if (!hiderRole()) for (const m of S.marks) { const s = worldToScreen(m.x, m.y); if (s.x < -20 || s.y < -20 || s.x > CW + 20 || s.y > CH + 20) continue;
+    c.strokeStyle = m.kind === 'subject' || m.kind === 'clue' ? '#7ee2a8' : m.kind === 'pending' ? '#ffb547' : '#ff5d50'; c.lineWidth = 1.5;
+    c.strokeRect(s.x - 10, s.y - 10, 20, 20); }
+  if (hiderRole()) drawHiderHUD(c); else if (layout === 'cam') drawHUD(c, fp); else drawPipHUD(c, fp);
+}
+function worldToScreen(x, y) { const d = camObj(), k = footprint(d).ppm, h = d.hdg, dx = x - d.x, dy = y - d.y;
+  return { x: CW / 2 + (dx * Math.cos(h) + dy * Math.sin(h)) * k, y: CH / 2 + (-dx * Math.sin(h) + dy * Math.cos(h)) * k }; }
+function drawPaths(c, ir) {
+  c.lineJoin = c.lineCap = 'round';
+  // road
+  const road = () => { c.beginPath(); for (let x = 0; x <= W; x += 10) { const y = world.roadY(x); x ? c.lineTo(x, y) : c.moveTo(x, y); } };
+  road(); c.strokeStyle = ir ? 'rgb(176,176,176)' : '#3d3d3b'; c.lineWidth = 7.4; c.stroke();
+  if (!ir) { road(); c.strokeStyle = '#b8a038'; c.lineWidth = .14; c.setLineDash([3, 5]); c.stroke(); c.setLineDash([]); }
+  // trails: worn edge + bare centre
+  for (const tr of world.trails) { c.beginPath(); tr.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
+    c.strokeStyle = ir ? 'rgb(118,118,118)' : 'rgba(96,82,56,.9)'; c.lineWidth = 2.1; c.stroke();
+    c.strokeStyle = ir ? 'rgb(136,136,136)' : '#b5a27a'; c.lineWidth = 1.2; c.stroke(); }
+}
+const SKIN = '#d6a27c';
+function heatGray(h) { const g = clamp(h, 0, 1) * 255 | 0; return `rgb(${g},${g},${g})`; }
+function rrect(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
+function drawEnt(c, e, ir, k, alpha) {
+  const kind = e.kind === 'hider' ? (e.blanket ? 'blanket' : e.prone ? 'subject' : 'hiker') : e.kind;
+  const sun = world.sun, H = { subject: .25, hiker: 1.7, deer: 1.1, tent: 1.2, car: 1.5, rock: .5, fire: .1, clue: .05, blanket: .25 }[kind] || .2;
+  c.save(); c.globalAlpha = alpha;
+  // cast shadow
+  const sa = ir ? sun.ia : sun.a;
+  if (sa > 0 && kind !== 'fire') { const ox = sun.x * H, oy = sun.y * H, L = Math.hypot(ox, oy);
+    c.save(); c.translate(e.x + ox / 2, e.y + oy / 2); c.rotate(Math.atan2(oy, ox));
+    c.fillStyle = `rgba(0,0,0,${sa * .9})`; c.beginPath();
+    const w = kind === 'car' ? 1.1 : kind === 'tent' ? 1.1 : kind === 'subject' || kind === 'blanket' ? .5 : e.r * .7;
+    c.ellipse(0, 0, L / 2 + w, w, 0, 0, 7); c.fill(); c.restore(); }
+  c.translate(e.x, e.y); c.rotate(e.rot);
+  const hot = h => heatGray(h * (S.tod !== 'day' && e.heat > .8 ? 1.05 : 1));
+  const glow = (h, r) => { if (!ir) return; c.shadowColor = heatGray(h); c.shadowBlur = Math.min(18, r * k); };
+  switch (kind) {
+    case 'blanket': {
+      if (ir) { c.fillStyle = hot(.42); rrect(c, -.5, -.95, 1, 1.9, .2); c.fill(); break; }
+      const g = c.createLinearGradient(-.5, -.9, .5, .9); g.addColorStop(0, '#f4f6f8'); g.addColorStop(.35, '#9aa2aa'); g.addColorStop(.6, '#e8d890'); g.addColorStop(1, '#8a9098');
+      c.fillStyle = g; rrect(c, -.5, -.95, 1, 1.9, .2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = .03; c.beginPath(); c.moveTo(-.4, -.5); c.lineTo(.3, -.2); c.moveTo(-.3, .3); c.lineTo(.4, .6); c.stroke(); break; }
+    case 'subject': { // lying, top-down, ~1.75 m
+      const jk = ir ? hot(e.heat) : e.col, pants = ir ? hot(e.heat * .86) : '#2c3445', sk = ir ? hot(e.heat * 1.02) : SKIN;
+      glow(e.heat, .4);
+      c.fillStyle = pants; rrect(c, -.17, .02, .14, .8, .06); c.fill(); rrect(c, .03, .02, .14, .8, .06); c.fill();
+      c.fillStyle = ir ? hot(e.heat * .75) : '#2a2420'; rrect(c, -.18, .78, .16, .14, .05); c.fill(); rrect(c, .02, .78, .16, .14, .05); c.fill();
+      c.fillStyle = jk; rrect(c, -.31, -.5, .1, .5, .05); c.fill(); rrect(c, .21, -.5, .1, .5, .05); c.fill();
+      rrect(c, -.22, -.52, .44, .6, .1); c.fill();
+      if (!ir) { c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(.06, -.5, .14, .56); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(-.2, -.5, .1, .56); }
+      c.fillStyle = sk; c.beginPath(); c.arc(-.26, .04, .055, 0, 7); c.arc(.26, .04, .055, 0, 7); c.fill();
+      c.beginPath(); c.arc(0, -.66, .11, 0, 7); c.fill();
+      if (!ir) { c.fillStyle = S.prof.who.includes('74') ? '#c8c4bc' : '#3a2a1e'; c.beginPath(); c.arc(0, -.68, .11, Math.PI * 1.05, Math.PI * 1.95); c.fill(); }
+      if (!ir) { c.fillStyle = '#5a5e64'; rrect(c, .36, -.4, .32, .46, .06); c.fill(); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(.38, -.2, .28, .05); }
+      break; }
+    case 'hiker': { // standing, top-down: shoulders, pack, head
+      glow(e.heat, .3);
+      c.fillStyle = ir ? hot(e.heat * .9) : e.col; c.beginPath(); c.ellipse(0, 0, .25, .13, 0, 0, 7); c.fill();
+      c.fillStyle = ir ? hot(.6) : '#4a4e44'; rrect(c, -.15, .06, .3, .16, .04); c.fill();
+      c.fillStyle = ir ? hot(e.heat) : '#3a2a1e'; c.beginPath(); c.arc(0, -.02, .1, 0, 7); c.fill();
+      if (!ir) { c.fillStyle = SKIN; c.beginPath(); c.arc(0, -.08, .05, 0, 7); c.fill(); }
+      break; }
+    case 'deer': {
+      glow(e.heat, .5); const b = ir ? hot(e.heat) : '#8b6a4a';
+      c.fillStyle = b; c.beginPath(); c.ellipse(0, 0, .22, .56, 0, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(0, -.6, .08, .17, 0, 0, 7); c.fill();
+      c.fillStyle = ir ? hot(e.heat * 1.02) : '#7a5a3c'; c.beginPath(); c.ellipse(0, -.82, .075, .13, 0, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(-.09, -.86, .06, .03, -.4, 0, 7); c.ellipse(.09, -.86, .06, .03, .4, 0, 7); c.fill();
+      if (!ir) { c.fillStyle = 'rgba(60,40,24,.5)'; c.beginPath(); c.ellipse(0, -.05, .06, .45, 0, 0, 7); c.fill();
+        c.fillStyle = '#efe6d8'; c.beginPath(); c.arc(0, .56, .06, 0, 7); c.fill(); }
+      break; }
+    case 'rock': {
+      c.fillStyle = ir ? hot(e.heat) : '#8c8880'; if (ir) glow(e.heat * .9, .3);
+      c.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, rr = e.r * (.78 + ((i * 37) % 5) / 12); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill();
+      if (!ir) { c.shadowBlur = 0; c.fillStyle = 'rgba(255,250,230,.25)'; c.beginPath(); c.arc(-e.r * .25, -e.r * .25, e.r * .45, 0, 7); c.fill();
+        c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.arc(e.r * .3, e.r * .3, e.r * .45, 0, 7); c.fill(); }
+      break; }
+    case 'tent': {
+      if (ir) { c.fillStyle = hot(e.heat); rrect(c, -1.1, -.8, 2.2, 1.6, .5); c.fill(); c.fillStyle = hot(e.heat + .08); c.beginPath(); c.ellipse(0, 0, .7, .45, 0, 0, 7); c.fill(); break; }
+      const g = c.createLinearGradient(-1.1, -.8, 1.1, .8); g.addColorStop(0, '#5fb070'); g.addColorStop(1, '#245a32');
+      c.fillStyle = g; rrect(c, -1.1, -.8, 2.2, 1.6, .5); c.fill();
+      c.strokeStyle = 'rgba(20,40,24,.7)'; c.lineWidth = .05; c.beginPath(); c.moveTo(-1.05, -.75); c.lineTo(1.05, .75); c.moveTo(-1.05, .75); c.lineTo(1.05, -.75); c.stroke();
+      c.fillStyle = '#c8c0a0'; c.fillRect(1.1, -.3, .5, .6); break; }
+    case 'fire': {
+      if (ir) { c.fillStyle = '#fff'; glow(1, 1.4); c.beginPath(); c.arc(0, 0, .45, 0, 7); c.fill(); c.beginPath(); c.arc(0, 0, .45, 0, 7); c.fill(); break; }
+      c.fillStyle = '#2a2624'; c.beginPath(); c.arc(0, 0, .45, 0, 7); c.fill();
+      c.fillStyle = '#7c7872'; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; c.beginPath(); c.arc(Math.cos(a) * .52, Math.sin(a) * .52, .09, 0, 7); c.fill(); }
+      const f = .18 + Math.sin(S.t * 13) * .03; c.fillStyle = '#ff7a2a'; c.beginPath(); c.arc(0, 0, f + .08, 0, 7); c.fill();
+      c.fillStyle = '#ffd06a'; c.beginPath(); c.arc(0, 0, f * .6, 0, 7); c.fill(); break; }
+    case 'car': {
+      c.fillStyle = ir ? hot(.45) : e.col; rrect(c, -.92, -2.25, 1.84, 4.5, .35); c.fill();
+      if (ir) { c.fillStyle = hot(.6); rrect(c, -.85, -2.2, 1.7, 1.1, .3); c.fill(); }
+      c.fillStyle = ir ? hot(.35) : '#1c242c'; rrect(c, -.8, -1.0, 1.6, .55, .1); c.fill(); rrect(c, -.75, 1.25, 1.5, .4, .1); c.fill();
+      if (!ir) { c.fillStyle = 'rgba(255,255,255,.18)'; rrect(c, -.75, -.4, 1.5, 1.6, .15); c.fill(); }
+      break; }
+    case 'clue': c.fillStyle = ir ? hot(e.heat) : e.col; rrect(c, -e.r, -e.r * .5, e.r * 2, e.r, e.r * .3); c.fill();
+      if (!ir) { c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(-e.r * .8, -e.r * .4, e.r * .6, e.r * .25); } break;
+  }
+  c.restore();
+}
+function drawHUD(c, fp) {
+  const d = S.drone, col = d.irMode ? '#e8f4ff' : '#9effc4';
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1; c.font = '600 12px "IBM Plex Mono", monospace'; c.textBaseline = 'middle';
+  c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 3;
+  const cx = CW / 2, cy = CH / 2;
+  // reticle
+  c.beginPath(); for (const [a, b, e, f] of [[-40, 0, -12, 0], [12, 0, 40, 0], [0, -40, 0, -12], [0, 12, 0, 40]]) { c.moveTo(cx + a, cy + b); c.lineTo(cx + e, cy + f); } c.stroke();
+  c.strokeRect(cx - 3, cy - 3, 6, 6);
+  // heading tape
+  const tw = Math.min(360, CW * .5), ty = isTouch ? 70 : 26;
+  c.save(); c.beginPath(); c.rect(cx - tw / 2, ty - 14, tw, 34); c.clip();
+  const deg = ((d.hdg * 180 / Math.PI) % 360 + 360) % 360, pxd = tw / 90;
+  for (let a = Math.floor(deg - 50); a <= deg + 50; a++) { if (a % 5) continue; const x = cx + (a - deg) * pxd;
+    c.beginPath(); c.moveTo(x, ty); c.lineTo(x, ty + (a % 10 ? 4 : 8)); c.stroke();
+    if (a % 30 === 0) { const n = ((a % 360) + 360) % 360; c.textAlign = 'center'; c.fillText({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[n] ?? String(n / 10).padStart(2, '0'), x, ty + 16); } }
+  c.restore(); c.textAlign = 'center'; c.fillText(String(Math.round(deg)).padStart(3, '0'), cx, ty - 8);
+  c.beginPath(); c.moveTo(cx, ty); c.lineTo(cx - 4, ty - 4); c.lineTo(cx + 4, ty - 4); c.fill();
+  // left/right data
+  const spd = Math.hypot(d.vx, d.vy);
+  const homeD = Math.hypot(d.x - world.home.x, d.y - world.home.y);
+  const left = [
+    `${d.mode}`, `ALT ${d.alt.toFixed(1)} m  (${(d.alt * 3.281).toFixed(0)} ft)`, `VS  ${d.vz >= 0 ? '+' : ''}${d.vz.toFixed(1)} m/s`,
+    `GS  ${spd.toFixed(1)} m/s`, `HOME ${homeD.toFixed(0)} m ${compass(Math.atan2(world.home.x - d.x, -(world.home.y - d.y)))}`,
+    `WIND ${S.wind.spd.toFixed(1)} m/s fr ${compass(S.wind.dir + Math.PI)}`];
+  const leftX = isTouch ? 12 : 110, rightX = CW - (isTouch ? 12 : 342), y0 = isTouch ? 210 : 80;
+  const lh = isTouch ? 15 : 17; if (isTouch) c.font = '600 11px "IBM Plex Mono", monospace';
+  c.textAlign = 'left'; left.forEach((t, i) => c.fillText(t, leftX, y0 + i * lh));
+  const bmins = d.bat / ((.075 + .035 * (spd / MAXSPD) ** 2) * 60);
+  const right = [
+    `${d.irMode === 0 ? 'EO DAY' : d.irMode === 1 ? 'IR WHT' : 'IR BLK'}  ${d.zoom.toFixed(1)}x`, `GSD ${(100 / fp.sppm).toFixed(1)} cm/px`,
+    `FOV ${fp.w.toFixed(0)}×${fp.h.toFixed(0)} m`, `BATT ${d.bat.toFixed(0)}%  ~${bmins.toFixed(0)} min`,
+    `LINK ${'▮'.repeat(Math.round((S.signal ?? 1) * 5)).padEnd(5, '▯')}  GPS 14`, timeLabel()];
+  c.textAlign = isTouch ? 'right' : 'left'; const rx = isTouch ? CW - 12 : rightX - 10;
+  if (!isTouch || true) right.forEach((t, i) => {
+    c.fillStyle = (i === 3 && d.bat < 25) || (i === 4 && (S.signal ?? 1) < .3) ? '#ff5d50' : col;
+    c.fillText(t, isTouch ? rx : CW - 470, (isTouch ? y0 : CH - 130) + i * lh); });
+  c.fillStyle = col; c.textAlign = 'center';
+  const g = screenToWorld(cx, cy); if (isTouch) { c.textAlign = 'left'; c.fillText(`TGT ${grid(g.x, g.y)}`, leftX, y0 + 6 * lh); }
+  else c.fillText(`TGT ${grid(g.x, g.y)}   SLANT ${Math.max(d.alt, 0).toFixed(0)} m`, cx, CH - 30);
+  if (S.drone.mode === 'LANDED') { c.font = '700 16px "Chakra Petch", sans-serif';
+    c.fillText(padLabel(), cx, cy + 70); }
+  if (S.paused) { c.font = '700 22px "Chakra Petch", sans-serif'; c.fillText('PAUSED', cx, cy - 70); }
+  c.shadowBlur = 0;
+}
+function drawMap() {
+  const c = mx, s = 600 / W, d = S.drone;
+  if (hiderRole()) return drawMapHider(c, s);
+  c.globalAlpha = 1; c.drawImage(world.ov, 0, 0);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, 600, 600);
+  c.imageSmoothingEnabled = true; c.drawImage(covCanvas(), 0, 0, 600, 600);
+  // rings around LKP
+  c.strokeStyle = 'rgba(255,181,71,.5)'; c.setLineDash([4, 6]); c.lineWidth = 1;
+  for (const rr of [500, 1000]) { c.beginPath(); c.arc(world.lkp.x * s, world.lkp.y * s, rr * s, 0, 7); c.stroke(); }
+  c.setLineDash([]);
+  // plan
+  if (S.plan.length) { c.strokeStyle = '#ffb547'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(d.x * s, d.y * s);
+    for (let i = S.planIdx; i < S.plan.length; i++) c.lineTo(S.plan[i].x * s, S.plan[i].y * s); c.stroke(); }
+  // markers
+  const dot = (x, y, col, r = 4) => { c.fillStyle = col; c.beginPath(); c.arc(x * s, y * s, r, 0, 7); c.fill(); };
+  dot(world.home.x, world.home.y, '#6fd3ff', 5); c.fillStyle = '#6fd3ff'; c.font = '600 14px monospace'; c.fillText('H', world.home.x * s + 7, world.home.y * s + 5);
+  dot(world.lkp.x, world.lkp.y, '#ffb547', 5); c.fillStyle = '#ffb547'; c.fillText('LKP', world.lkp.x * s + 7, world.lkp.y * s - 4);
+  for (const m of S.marks) dot(m.x, m.y, m.kind === 'subject' || m.kind === 'clue' ? '#7ee2a8' : m.kind === 'hiker' || m.kind === 'tent' || m.kind === 'fire' ? '#6fd3ff' : m.kind === 'pending' ? '#ffb547' : '#ff5d50', 3);
+  // footprint + aircraft
+  const fp = footprint(d);
+  c.save(); c.translate(d.x * s, d.y * s); c.rotate(d.hdg);
+  c.strokeStyle = 'rgba(255,255,255,.8)'; c.strokeRect(-fp.w * s / 2, -fp.h * s / 2, fp.w * s, fp.h * s);
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -8); c.lineTo(5, 6); c.lineTo(0, 3); c.lineTo(-5, 6); c.fill(); c.restore();
+  // scale bar
+  c.fillStyle = '#fff'; c.fillRect(12, 584, 200 * s, 3); c.font = '12px monospace'; c.fillText('200 m', 12, 578);
+  c.fillText(`Searched (POD>50%): ${S.searched.toFixed(2)} km²`, 330, 584);
+}
+
+// ---------- tactical display ----------
+const RANGES = [100, 200, 300, 500, 800, 1200];
+let tacRange = 300;
+function setRange(dir) { let i = RANGES.indexOf(tacRange) + dir; tacRange = RANGES[clamp(i, 0, RANGES.length - 1)]; }
+function buildTac(w) {
+  const st = 4, n = Math.floor(GN / st), cell = G * st, E = (i, j) => w.elev[(j * st) * GN + i * st];
+  let mn = 9, mxv = -9; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = E(i, j); if (v < mn) mn = v; if (v > mxv) mxv = v; }
+  const levels = [], stepL = .035;
+  for (let L = Math.ceil(mn / stepL) * stepL, k = 0; L < mxv; L += stepL, k++) {
+    const p = new Path2D();
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const a = E(i, j), b = E(i + 1, j), c = E(i + 1, j + 1), d = E(i, j + 1), x0 = i * cell + 2, y0 = j * cell + 2, pts = [];
+      if ((a < L) !== (b < L)) pts.push([x0 + (L - a) / (b - a) * cell, y0]);
+      if ((b < L) !== (c < L)) pts.push([x0 + cell, y0 + (L - b) / (c - b) * cell]);
+      if ((d < L) !== (c < L)) pts.push([x0 + (L - d) / (c - d) * cell, y0 + cell]);
+      if ((a < L) !== (d < L)) pts.push([x0, y0 + (L - a) / (d - a) * cell]);
+      for (let q = 0; q + 1 < pts.length; q += 2) { p.moveTo(pts[q][0], pts[q][1]); p.lineTo(pts[q + 1][0], pts[q + 1][1]); }
+    }
+    levels.push({ p, idx: Math.round(L / stepL) % 5 === 0 });
+  }
+  const river = new Path2D(), road = new Path2D(), trails = new Path2D();
+  for (const sgn of [-1, 1]) for (let y = 0; y <= W; y += 6) { const x = w.riverX(y) + sgn * w.riverW(y); y ? river.lineTo(x, y) : river.moveTo(x, y); }
+  for (let x = 0; x <= W; x += 10) { const y = w.roadY(x); x ? road.lineTo(x, y) : road.moveTo(x, y); }
+  for (const tr of w.trails) tr.forEach((p, i) => i ? trails.lineTo(p.x, p.y) : trails.moveTo(p.x, p.y));
+  const fc = document.createElement('canvas'); fc.width = fc.height = GN; const fctx = fc.getContext('2d'), im = fctx.createImageData(GN, GN);
+  for (let i = 0; i < GN * GN; i++) { const f = w.forest[i];
+    if (w.rock[i]) { im.data[i * 4] = 150; im.data[i * 4 + 1] = 150; im.data[i * 4 + 2] = 140; im.data[i * 4 + 3] = 26; }
+    else if (f >= .25) { im.data[i * 4] = 70; im.data[i * 4 + 1] = 160; im.data[i * 4 + 2] = 120; im.data[i * 4 + 3] = 18 + f * 36; } }
+  fctx.putImageData(im, 0, 0);
+  return { levels, river, road, trails, forest: fc };
+}
+function tacView() { const s = Math.min(VW, VH) / 2 * .86 / tacRange;
+  return { s, cx: isTouch ? VW / 2 : VW / 2 - 60, cy: isTouch ? VH * .62 : VH / 2 }; }
+function tacToWorld(px, py) { const v = tacView(), d = S.drone; return { x: d.x + (px - v.cx) / v.s, y: d.y + (py - v.cy) / v.s }; }
+function drawTac() {
+  const c = fx, d = S.drone, { s, cx, cy } = tacView(), T = world.tac || (world.tac = buildTac(world));
+  const sx = x => cx + (x - d.x) * s, sy = y => cy + (y - d.y) * s, R = tacRange * s;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.fillStyle = '#04080a'; c.fillRect(0, 0, VW, VH);
+  // world layers
+  c.save(); c.translate(cx, cy); c.scale(s, s); c.translate(-d.x, -d.y);
+  c.imageSmoothingEnabled = true; c.drawImage(T.forest, 0, 0, W, W);
+  c.imageSmoothingEnabled = false; c.globalAlpha = .55; c.drawImage(covCanvas(), 0, 0, W, W); c.globalAlpha = 1;
+  c.lineWidth = 1 / s; c.strokeStyle = 'rgba(95,208,176,.3)'; c.strokeRect(0, 0, W, W);
+  for (const L of T.levels) { c.strokeStyle = L.idx ? 'rgba(95,208,176,.26)' : 'rgba(95,208,176,.11)'; c.stroke(L.p); }
+  c.strokeStyle = 'rgba(111,180,255,.55)'; c.lineWidth = 1.2 / s; c.stroke(T.river);
+  c.strokeStyle = 'rgba(200,200,190,.45)'; c.lineWidth = 2.2 / s; c.stroke(T.road);
+  c.strokeStyle = 'rgba(214,190,140,.55)'; c.lineWidth = 1 / s; c.setLineDash([4 / s, 3 / s]); c.stroke(T.trails); c.setLineDash([]);
+  c.restore();
+  // range rings + bearing ticks (centred on aircraft)
+  c.strokeStyle = 'rgba(95,208,176,.22)'; c.lineWidth = 1; c.fillStyle = 'rgba(95,208,176,.55)'; c.font = '10px "IBM Plex Mono", monospace';
+  c.textAlign = 'left'; c.textBaseline = 'bottom';
+  for (let k = 1; k <= 4; k++) { c.beginPath(); c.arc(cx, cy, R * k / 4, 0, 7); c.stroke(); c.fillText(`${tacRange * k / 4}`, cx + 3, cy - R * k / 4 - 1); }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let a = 0; a < 360; a += 10) { const r = a * Math.PI / 180, si = Math.sin(r), co = -Math.cos(r), l = a % 30 ? 5 : 10;
+    c.beginPath(); c.moveTo(cx + si * R, cy + co * R); c.lineTo(cx + si * (R + l), cy + co * (R + l)); c.stroke();
+    if (a % 30 === 0) c.fillText(a === 0 ? 'N' : String(a).padStart(3, '0'), cx + si * (R + 20), cy + co * (R + 20)); }
+  // sweep
+  const sa = (performance.now() / 1000 * 1.1) % (Math.PI * 2);
+  if (c.createConicGradient) { const g = c.createConicGradient(sa - 1, cx, cy), f = 1 / (Math.PI * 2);
+    g.addColorStop(0, 'rgba(95,208,176,0)'); g.addColorStop(f * .999, 'rgba(95,208,176,.10)'); g.addColorStop(f, 'rgba(95,208,176,0)'); g.addColorStop(1, 'rgba(95,208,176,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); }
+  c.strokeStyle = 'rgba(95,208,176,.35)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(sa) * R, cy + Math.sin(sa) * R); c.stroke();
+  // LKP probability rings
+  c.strokeStyle = 'rgba(255,181,71,.3)'; c.setLineDash([3, 5]);
+  for (const rr of [500, 1000]) { c.beginPath(); c.arc(sx(world.lkp.x), sy(world.lkp.y), rr * s, 0, 7); c.stroke(); }
+  c.setLineDash([]);
+  // flown track
+  if (S.track.length > 1) { c.strokeStyle = 'rgba(111,211,255,.28)'; c.beginPath(); S.track.forEach((p, i) => i ? c.lineTo(sx(p.x), sy(p.y)) : c.moveTo(sx(p.x), sy(p.y))); c.lineTo(cx, cy); c.stroke(); }
+  // plan
+  if (S.plan.length) { c.strokeStyle = 'rgba(255,181,71,.8)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx, cy);
+    for (let i = S.planIdx; i < S.plan.length; i++) c.lineTo(sx(S.plan[i].x), sy(S.plan[i].y)); c.stroke();
+    c.fillStyle = '#ffb547'; for (let i = S.planIdx; i < S.plan.length; i++) { c.fillRect(sx(S.plan[i].x) - 2, sy(S.plan[i].y) - 2, 4, 4); }
+    const wp = S.plan[S.planIdx]; if (wp && d.mode === 'AUTO') { c.strokeStyle = '#ffb547'; c.beginPath(); c.arc(sx(wp.x), sy(wp.y), 7, 0, 7); c.stroke(); } }
+  // home / LKP
+  c.setLineDash([2, 4]); c.strokeStyle = 'rgba(111,211,255,.35)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(sx(world.home.x), sy(world.home.y)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = '#6fd3ff'; c.lineWidth = 1.2; c.beginPath(); c.arc(sx(world.home.x), sy(world.home.y), 6, 0, 7); c.stroke();
+  c.fillStyle = '#6fd3ff'; c.font = '600 10px "IBM Plex Mono", monospace'; c.fillText('H', sx(world.home.x), sy(world.home.y));
+  { const x = sx(world.lkp.x), y = sy(world.lkp.y); c.strokeStyle = '#ffb547'; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 6, y); c.lineTo(x, y + 6); c.lineTo(x - 6, y); c.closePath(); c.stroke();
+    c.fillStyle = '#ffb547'; c.textAlign = 'left'; c.fillText('LKP', x + 9, y); c.textAlign = 'center'; }
+  // contacts
+  for (const m of S.marks) { const x = sx(m.x), y = sy(m.y); c.lineWidth = 1.5;
+    if (m.kind === 'subject') { c.strokeStyle = '#7ee2a8'; c.strokeRect(x - 6, y - 6, 12, 12); c.fillStyle = '#7ee2a8'; c.fillRect(x - 2, y - 2, 4, 4); }
+    else if (m.kind === 'clue') { c.strokeStyle = '#7ee2a8'; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 6, y + 5); c.lineTo(x - 6, y + 5); c.closePath(); c.stroke(); }
+    else if (['hiker', 'tent', 'fire'].includes(m.kind)) { c.strokeStyle = '#6fd3ff'; c.beginPath(); c.arc(x, y, 5, 0, 7); c.stroke(); }
+    else if (m.kind === 'pending') { c.fillStyle = '#ffb547'; c.fillText('?', x, y); c.strokeStyle = '#ffb547'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke(); }
+    else { c.strokeStyle = 'rgba(255,93,80,.8)'; c.beginPath(); c.moveTo(x - 4, y - 4); c.lineTo(x + 4, y + 4); c.moveTo(x + 4, y - 4); c.lineTo(x - 4, y + 4); c.stroke(); } }
+  // sensor footprint + aircraft
+  const fp = footprint(d);
+  c.save(); c.translate(cx, cy); c.rotate(d.hdg);
+  c.fillStyle = 'rgba(255,255,255,.07)'; c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1;
+  c.fillRect(-fp.w * s / 2, -fp.h * s / 2, fp.w * s, fp.h * s); c.strokeRect(-fp.w * s / 2, -fp.h * s / 2, fp.w * s, fp.h * s);
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + d.vx * 10 * s, cy + d.vy * 10 * s); c.stroke();
+  c.save(); c.translate(cx, cy); c.rotate(d.hdg); c.fillStyle = '#fff';
+  c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(0, 3); c.lineTo(-6, 7); c.closePath(); c.fill(); c.restore();
+  // wind arrow
+  { const wx = VW - (isTouch ? 22 : 380), wy = isTouch ? VH * .62 - R + 10 : 40, a = S.wind.dir;
+    c.save(); c.translate(wx, wy); c.rotate(a); c.strokeStyle = 'rgba(217,230,222,.7)'; c.beginPath(); c.moveTo(0, 10); c.lineTo(0, -10); c.lineTo(-4, -4); c.moveTo(0, -10); c.lineTo(4, -4); c.stroke(); c.restore(); }
+  tacData(c, fp);
+}
+function tacData(c, fp) {
+  const d = S.drone, spd = Math.hypot(d.vx, d.vy), homeD = Math.hypot(d.x - world.home.x, d.y - world.home.y);
+  const bmins = d.bat / ((.075 + .035 * (spd / MAXSPD) ** 2) * 60);
+  const rows = [
+    [d.mode, '#fff'], [`ALT  ${d.alt.toFixed(1)} m / ${(d.alt * 3.281).toFixed(0)} ft`], [`VS   ${d.vz >= 0 ? '+' : ''}${d.vz.toFixed(1)} m/s`],
+    [`GS   ${spd.toFixed(1)} m/s  HDG ${String(Math.round(((d.hdg * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, '0')}`],
+    [`HOME ${homeD.toFixed(0)} m ${compass(Math.atan2(world.home.x - d.x, -(world.home.y - d.y)))}`],
+    [`WIND ${S.wind.spd.toFixed(1)} m/s fr ${compass(S.wind.dir + Math.PI)}`],
+    [`BATT ${d.bat.toFixed(0)}%  ~${bmins.toFixed(0)} min`, d.bat < 25 ? '#ff5d50' : null],
+    [`LINK ${'▮'.repeat(Math.round((S.signal ?? 1) * 5)).padEnd(5, '▯')}  GPS 14`, (S.signal ?? 1) < .3 ? '#ff5d50' : null],
+    [`SRCH ${(S.searched || 0).toFixed(2)} km²  MARKS ${S.marks.length}`],
+    [timeLabel()],
+    [`RNG ${tacRange} m  N-UP  ${pendingPattern ? 'PLACE ' + pendingPattern.toUpperCase() : ''}`, pendingPattern ? '#ffb547' : null]];
+  const x = isTouch ? 12 : 110, y0 = isTouch ? 64 : 80, lh = isTouch ? 14 : 16;
+  c.fillStyle = 'rgba(4,8,10,.62)'; c.fillRect(x - 6, y0 - lh / 2 - 4, isTouch ? 158 : 250, rows.length * lh + 8);
+  c.font = `600 ${isTouch ? 10 : 12}px "IBM Plex Mono", monospace`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 3;
+  rows.forEach(([t, col], i) => { c.fillStyle = col || '#9effc4'; c.fillText(t, x, y0 + i * lh); });
+  c.shadowBlur = 0;
+  if (S.drone.mode === 'LANDED') { const v = tacView(); c.font = '700 14px "Chakra Petch", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#9effc4';
+    c.fillText(padLabel(), v.cx, v.cy + 40); }
+  if (S.paused) { const v = tacView(); c.font = '700 20px "Chakra Petch", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#9effc4'; c.fillText('PAUSED', v.cx, v.cy - 50); }
+}
+function drawPipHUD(c, fp) {
+  const d = S.drone, col = d.irMode ? '#e8f4ff' : '#9effc4', cx = CW / 2, cy = CH / 2;
+  c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 1; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 3;
+  c.beginPath(); for (const [a, b, e, f] of [[-22, 0, -7, 0], [7, 0, 22, 0], [0, -22, 0, -7], [0, 7, 0, 22]]) { c.moveTo(cx + a, cy + b); c.lineTo(cx + e, cy + f); } c.stroke();
+  c.strokeRect(cx - 2, cy - 2, 4, 4);
+  c.font = '600 10px "IBM Plex Mono", monospace'; c.textBaseline = 'top'; c.textAlign = 'left';
+  c.fillText(`${d.irMode === 0 ? 'EO' : d.irMode === 1 ? 'IR WHT' : 'IR BLK'} ${d.zoom.toFixed(1)}x`, 8, 8);
+  c.textBaseline = 'bottom'; c.fillText(`TGT ${grid(...Object.values(screenToWorld(cx, cy)))}`, 8, CH - 6);
+  c.textAlign = 'right'; c.fillText(`GSD ${(100 / fp.sppm).toFixed(1)} cm`, CW - 8, CH - 6);
+  c.textBaseline = 'top'; c.fillText(`${(d.hdg * 180 / Math.PI % 360 + 360).toFixed(0) % 360}°  ${d.alt.toFixed(0)} m`, CW - 34, 8);
+  if ((performance.now() / 600 | 0) % 2) { c.fillStyle = '#ff5d50'; c.beginPath(); c.arc(CW - 74 - c.measureText('000°  000 m').width, 13, 3, 0, 7); c.fill(); }
+  c.shadowBlur = 0;
+}
+let covC = null, covI = null;
+function covCanvas() { if (!covC) { covC = document.createElement('canvas'); covC.width = covC.height = GN; covI = covC.getContext('2d').createImageData(GN, GN); } return covC; }
+function updateCov() { covCanvas(); const im = covI.data; let n = 0;
+  for (let i = 0; i < GN * GN; i++) { const v = S.cov[i]; if (v > .5) n++; im[i * 4] = 60; im[i * 4 + 1] = 200; im[i * 4 + 2] = 255; im[i * 4 + 3] = v * 150; }
+  covC.getContext('2d').putImageData(covI, 0, 0); S.searched = n * G * G / 1e6; }
+
+// ---------- hide & seek ----------
+const HS = { hideT: 150, searchT: 600, base: [.35, .55, .8], decoy: [.08, .05, .02] };
+let gameMode = 'sar', hsRole = 'seek', netRole = 'hide';
+const fmtS = t => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+function hiderRole() { return !!S && S.mode === 'hs' && S.role === 'hider'; }
+function camObj() { return hiderRole() ? S.hcam : S.drone; }
+function timeLabel() { return S.mode === 'hs' ? (S.phase === 'hide' ? `HEAD START ${fmtS(S.phaseT)}` : `TIME LEFT ${fmtS(S.phaseT)}`) : `${fmtClock(S.t)} / ${S.D.limit}:00`; }
+function padLabel() { if (S.swapT > 0) return `BATTERY SWAP ${S.swapT.toFixed(0)} s`;
+  if (S.waitGo) return 'WAITING FOR OPPONENT…';
+  if (S.mode === 'hs' && S.phase === 'hide') return `HIDER HEAD START — LAUNCH IN ${fmtS(S.phaseT)}`;
+  return 'ON PAD — CLIMB TO TAKE OFF'; }
+
+function setupHS(role, opp) {
+  const h = S.ents[0];
+  Object.assign(h, { kind: 'hider', x: world.lkp.x + 3, y: world.lkp.y - 8, heat: 1, r: .45, col: '#5d6a3c', rot: 0, prone: false, blanket: 0, blanketUses: 2, spd: 0, moveT: null });
+  S.ents = S.ents.filter(e => e.kind !== 'clue');
+  Object.assign(S, { mode: 'hs', role, opp, hider: h, phase: 'hide', phaseT: HS.hideT, det: 0, detPeak: 0, remote: null,
+    hcam: { x: h.x, y: h.y, alt: 30, zoom: 1, hdg: 0, irMode: 0, vx: 0, vy: 0, vz: 0 },
+    ai: { state: 'search', visited: [], camT: 0, checked: new Set() }, hs: { moved: 0, nearMoves: 0 }, runToggle: false, timeScale: 1 });
+  $('bTime').textContent = 'TIME 1x'; $('hRun').classList.remove('on');
+  if (role === 'seeker' && opp === 'ai') aiPickHide();
+  logs.length = 0;
+  log(role === 'hider' ? 'Head start: get away from the trailhead and find cover before the drone launches.' : 'The hider has a head start. Drone grounded until it ends.', 'warn');
+  applyRoleUI();
+}
+function applyRoleUI() {
+  const hr = hiderRole(); document.body.classList.toggle('hiderole', hr);
+  setLayout(hr ? 'cam' : 'tac'); $('hReady').hidden = !(hr && S.phase === 'hide'); renderLog();
+}
+function startHSLocal() { newScenario(tod, dif); setupHS(hsRole === 'hide' ? 'hider' : 'seeker', 'ai'); $('menu').hidden = true; showHSBrief(); }
+function updateHS(dt) {
+  const h = S.hider, d = S.drone;
+  S.phaseT -= dt;
+  const auth = S.opp !== 'net' || NET.role === 'host';
+  if (auth) {
+    if (S.phase === 'hide' && S.phaseT <= 0) { enterSearch(HS.searchT); netSend({ t: 'phase', ph: 'search', pt: S.phaseT }); }
+    else if (S.phase === 'search' && S.phaseT <= 0) { netSend({ t: 'end', sw: false }); endHS(false); return; }
+  }
+  if (S.role === 'hider') playerHider(dt);
+  else if (S.opp === 'ai') aiHider(dt);
+  else netFollowHider(dt);
+  if (h.blanket > 0) { h.blanket -= dt; if (h.blanket <= 0) { h.blanket = 0; if (hiderRole()) log('Emergency blanket packed away.'); } }
+  S.hcam.x = h.x; S.hcam.y = h.y;
+  if (S.phase === 'search' && S.role === 'hider') {
+    if (h.spd > .2 && d.alt > 5 && Math.hypot(d.x - h.x, d.y - h.y) < 200) S.hs.nearMoves += dt;
+    if (S.opp === 'ai') aiSeeker(dt);
+  }
+}
+function enterSearch(pt) {
+  S.phase = 'search'; S.phaseT = pt; $('hReady').hidden = true;
+  log(hiderRole() ? 'The drone is launching. Stay out of sight.' : 'Head start over — cleared to launch. Climb to take off.', 'warn');
+}
+function hideReady() { if (!hiderRole() || S.phase !== 'hide') return;
+  if (S.opp !== 'net' || NET.role === 'host') S.phaseT = 0; else netSend({ t: 'hideReady' }); }
+function toggleProne() { const h = S.hider; if (h.blanket) return; h.prone = !h.prone; }
+function useBlanket() { const h = S.hider; if (h.blanket || h.blanketUses <= 0) return;
+  h.blanket = 40; h.blanketUses--; h.prone = true; log(`Emergency blanket on (40 s). ${h.blanketUses} left.`); }
+
+// movement
+function moveHider(h, mx, my, run, dt) {
+  const m = Math.hypot(mx, my); if (m < .1) { h.spd = 0; return; }
+  let sp = h.blanket ? .25 : h.prone ? .45 : run ? 3.2 : 1.4;
+  sp *= 1 - world.canopy(h.x, h.y) * .3; if (world.isWater(h.x, h.y)) sp *= .4;
+  const vx = mx * sp, vy = my * sp;
+  h.x = clamp(h.x + vx * dt, 5, W - 5); h.y = clamp(h.y + vy * dt, 5, W - 5);
+  h.spd = Math.hypot(vx, vy); h.rot = Math.atan2(vx, -vy); S.hs.moved += h.spd * dt;
+}
+function playerHider(dt) {
+  let mx = 0, my = 0;
+  if (keys.has('w') || keys.has('arrowup')) my -= 1; if (keys.has('s') || keys.has('arrowdown')) my += 1;
+  if (keys.has('a') || keys.has('arrowleft')) mx -= 1; if (keys.has('d') || keys.has('arrowright')) mx += 1;
+  mx += stick.L.x; my += stick.L.y; const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
+  const h = S.hider; moveHider(h, mx, my, (keys.has('shift') || S.runToggle) && !h.prone && !h.blanket, dt);
+}
+
+// AI hider (player is seeking)
+function aiPickHide() {
+  const h = S.hider, reach = HS.hideT * 3.2 * .8; let best = null, bs = -1e9;
+  for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, dd = 160 + Math.random() * (reach - 160);
+    const x = clamp(world.lkp.x + Math.sin(a) * dd, 30, W - 30), y = clamp(world.lkp.y - Math.cos(a) * dd, 30, W - 200);
+    if (world.isWater(x, y)) continue;
+    let tr = 1e9; for (const p of world.main) tr = Math.min(tr, Math.hypot(p.x - x, p.y - y));
+    const sc = world.canopy(x, y) * [1.2, 3, 4][S.dif] + Math.min(tr, 150) / 100 + Math.random() * .8;
+    if (sc > bs) { bs = sc; best = { x, y }; } }
+  h.moveT = best;
+}
+function coverNear(h, R) { let best = null, bc = .5;
+  for (let i = 0; i < 30; i++) { const x = h.x + (Math.random() - .5) * R * 2, y = h.y + (Math.random() - .5) * R * 2, c = world.canopy(x, y);
+    if (c > bc && !world.isWater(x, y)) { bc = c; best = { x: clamp(x, 10, W - 10), y: clamp(y, 10, W - 10) }; } }
+  return best; }
+function aiHider(dt) {
+  const h = S.hider, d = S.drone, dist = Math.hypot(d.x - h.x, d.y - h.y), air = d.alt > 5 && S.phase === 'search', c = world.canopy(h.x, h.y);
+  if (air) {
+    if (dist < 150 && c >= .45) { h.moveT = null; h.prone = true; }
+    else if (dist < 280 && c < .45 && !h.moveT) h.moveT = coverNear(h, 90);
+    if (dist < 110 && h.blanketUses > 0 && !h.blanket && S.dif >= 1) { h.blanket = 40; h.blanketUses--; h.prone = true; h.moveT = null; }
+    if (dist > 650 && !h.moveT && S.dif === 2 && Math.random() < dt * .01) h.moveT = coverNear(h, 250);
+  }
+  if (h.moveT && !h.blanket) { const dx = h.moveT.x - h.x, dy = h.moveT.y - h.y, L = Math.hypot(dx, dy);
+    if (L < 1.5) { h.moveT = null; h.prone = true; h.spd = 0; }
+    else { h.prone = false; moveHider(h, dx / L, dy / L, S.phase === 'hide', dt); } }
+  else h.spd = 0;
+}
+
+// AI seeker (player is hiding)
+function inFootprint(e) { const d = S.drone; if (d.alt < 5) return false;
+  const w = 2 * d.alt * Math.tan(HFOV / d.zoom / 2), hh = w * .625, dx = e.x - d.x, dy = e.y - d.y, c = Math.cos(d.hdg), s = Math.sin(d.hdg);
+  return Math.abs(dx * c + dy * s) < w / 2 && Math.abs(-dx * s + dy * c) < hh / 2; }
+function detectRate(h) {
+  const d = S.drone; if (!inFootprint(h)) return 0;
+  const w = 2 * d.alt * Math.tan(HFOV / d.zoom / 2), res = clamp((1280 / w - 2) / 8, 0, 1), c = world.canopy(h.x, h.y);
+  let vis;
+  if (d.irMode > 0) vis = (1 - c * .85) * (h.blanket ? .12 : 1);
+  else { const light = S.tod === 'day' ? 1 : S.tod === 'dusk' ? .45 : .08; vis = light * (1 - c * .92) * (h.blanket ? 1.5 : .8); }
+  const mot = h.spd > 2 ? 3.5 : h.spd > .2 ? 2.2 : h.prone ? .55 : 1;
+  const blur = clamp(1 - (Math.hypot(d.vx, d.vy) - 6) / 10, .3, 1);
+  return HS.base[S.dif] * res * vis * mot * blur;
+}
+function aiNextSector() {
+  const A = S.ai, d = S.drone, alt = 70, sp = 2 * alt * Math.tan(HFOV / 2) * .75, L = world.lkp;
+  let best = null, bs = -1e9;
+  for (let gy = -5; gy <= 5; gy++) for (let gx = -5; gx <= 5; gx++) {
+    const cx = L.x + gx * 220, cy = L.y + gy * 220, dist = Math.hypot(cx - L.x, cy - L.y);
+    if (dist > 1150 || cx < 60 || cy < 60 || cx > W - 60 || cy > W - 60) continue;
+    let cov = 0, can = 0, n = 0;
+    for (let y = cy - 140; y <= cy + 140; y += 40) for (let x = cx - 140; x <= cx + 140; x += 40) {
+      const i = clamp(y / G | 0, 0, GN - 1) * GN + clamp(x / G | 0, 0, GN - 1); cov += S.cov[i]; can += world.forest[i] >= .25 ? world.forest[i] : 0; n++; }
+    cov /= n; can /= n;
+    const sc = (1 - dist / 1300) * 1.2 + can * [0, .6, 1.2][S.dif] - cov * 2.5 - A.visited.filter(v => Math.hypot(v.x - cx, v.y - cy) < 50).length * 3 + Math.random() * .2;
+    if (sc > bs) { bs = sc; best = { x: cx, y: cy }; } }
+  if (!best) best = { x: L.x, y: L.y };
+  A.visited.push(best); A.state = 'search';
+  const pts = [], half = 150; let dir = 1;
+  for (let x = best.x - half; x <= best.x + half + 1; x += sp) { pts.push({ x, y: best.y - half * dir }, { x, y: best.y + half * dir }); dir = -dir; }
+  const a = pts[0], b = pts[pts.length - 1];
+  if (Math.hypot(a.x - d.x, a.y - d.y) > Math.hypot(b.x - d.x, b.y - d.y)) pts.reverse();
+  S.plan = pts.map(p => ({ x: clamp(p.x, 10, W - 10), y: clamp(p.y, 10, W - 10), alt })); S.planIdx = 0;
+}
+function aiOrbit(x, y, loops = 2) {
+  const pts = [{ x, y, alt: 40 }];
+  for (let k = 0; k < 8 * loops; k++) { const a = k / 8 * 6.283; pts.push({ x: x + Math.sin(a) * 22, y: y - Math.cos(a) * 22, alt: 35 }); }
+  S.plan = pts.map(p => ({ x: clamp(p.x, 10, W - 10), y: clamp(p.y, 10, W - 10), alt: p.alt })); S.planIdx = 0; S.drone.mode = 'AUTO';
+}
+function aiSeeker(dt) {
+  const d = S.drone, A = S.ai, h = S.hider;
+  A.camT -= dt; if (A.camT <= 0) { A.camT = 25; d.irMode = S.tod === 'day' ? (d.irMode ? 0 : 1) : 1; }
+  if (d.mode === 'LANDED') { if (S.swapT <= 0) { if (A.state === 'inv' || S.planIdx >= S.plan.length) aiNextSector(); d.mode = 'AUTO'; } return; }
+  if (d.mode === 'RTH' || d.mode === 'LANDING') return;
+  if (d.mode === 'MANUAL' || S.planIdx >= S.plan.length) { aiNextSector(); d.mode = 'AUTO'; }
+  const r = detectRate(h);
+  S.det = r > 0 ? Math.min(1.2, S.det + r * dt) : Math.max(0, S.det - .03 * dt);
+  S.detPeak = Math.max(S.detPeak, S.det);
+  if (S.det >= 1) {
+    if (A.state === 'inv' && A.invTarget === 'hider') return endHS(true);
+    A.state = 'inv'; A.invTarget = 'hider'; S.det = .4;
+    aiOrbit(h.x + (Math.random() - .5) * 24, h.y + (Math.random() - .5) * 24);
+    if (Math.hypot(d.x - h.x, d.y - h.y) < 500) log('The drone changes course toward you…', 'bad');
+    return;
+  }
+  if (A.state === 'search' && d.irMode > 0) for (const e of S.ents)
+    if ((e.kind === 'deer' || e.kind === 'rock' || e.kind === 'hiker') && !A.checked.has(e) && inFootprint(e) && Math.random() < HS.decoy[S.dif] * dt) {
+      A.checked.add(e); A.state = 'inv'; A.invTarget = 'decoy'; aiOrbit(e.x, e.y, 1); break; }
+}
+
+// end of round
+function endHS(seekerWon) {
+  if (S.over) return; S.over = true; const h = S.hider;
+  const used = S.phase === 'search' ? HS.searchT - Math.max(0, S.phaseT) : 0;
+  const meSeeker = S.role === 'seeker', iWon = meSeeker === seekerWon, online = S.opp === 'net';
+  const title = meSeeker ? (seekerWon ? 'HIDER FOUND' : 'THE HIDER GOT AWAY') : (seekerWon ? 'YOU WERE SPOTTED' : 'YOU EVADED THE DRONE');
+  const c = world.canopy(h.x, h.y), tips = [];
+  if (!meSeeker) {
+    if (c < .4) tips.push('You finished in thin cover. Dense canopy blocks most of what a drone camera can see.');
+    if (S.hs.nearMoves > 5) tips.push(`You moved for ${S.hs.nearMoves.toFixed(0)} s while the drone was within 200 m. Movement is the easiest thing for a camera operator to spot — freeze and go prone when it's close.`);
+    if (h.blanketUses === 2 && S.tod !== 'day') tips.push('You never used the emergency blanket. In low light it hides most of your heat from a thermal camera.');
+    if (S.tod === 'day' && h.blanketUses < 2) tips.push('A foil blanket hides heat, but its shiny surface stands out on a daylight camera.');
+  } else {
+    if (S.falseMarks > 3) tips.push('Lots of false tags. Zoom in and check whether a heat source has a human shape or moves before tagging.');
+    if (!seekerWon) tips.push('Hiders favor dense canopy away from trails. Fly lower along forest with thermal and slow down — fast passes blur detail.');
+  }
+  if (!seekerWon) S.marks.push({ x: h.x, y: h.y, kind: 'subject' });
+  $('debriefCard').innerHTML = `<h1>${title}</h1><p class="muted">${iWon ? 'You win this round.' : (online ? 'Your opponent wins this round.' : 'The AI wins this round.')}</p>
+    <h2>Result</h2><table>
+    <tr><td>Search time</td><td>${fmtS(used)} of ${fmtS(HS.searchT)}</td></tr>
+    <tr><td>Hider</td><td>moved ${S.hs.moved.toFixed(0)} m · ended in ${(c * 100).toFixed(0)}% canopy · ${Math.hypot(h.x - world.lkp.x, h.y - world.lkp.y).toFixed(0)} m from the trailhead</td></tr>
+    ${meSeeker ? `<tr><td>False tags</td><td>${S.falseMarks}</td></tr>` : (S.opp === 'ai' ? `<tr><td>Peak exposure</td><td>${Math.min(100, S.detPeak * 100).toFixed(0)}%</td></tr>` : '')}
+    </table>${tips.length ? `<h2>Notes</h2><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
+    <p class="opts">${online ? (NET.role === 'host' ? '<button class="big" id="bAgain">REMATCH · SWAP ROLES</button>' : '<span class="muted">Waiting for the host to start a rematch…</span>')
+      : '<button class="big" id="bAgain">PLAY AGAIN</button>'}<button class="big" id="bMenu">MENU</button></p>`;
+  setTimeout(() => { $('debrief').hidden = false;
+    const again = $('bAgain'); if (again) again.onclick = () => { $('debrief').hidden = true; if (online) netStartMatch(S.role === 'seeker' ? 'hider' : 'seeker'); else startHSLocal(); };
+    $('bMenu').onclick = () => { $('debrief').hidden = true; if (online) netReset(); S = null; document.body.classList.remove('hiderole'); showMenu(false); }; }, seekerWon ? 1200 : 300);
+}
+
+function showHSBrief() {
+  const online = S.opp === 'net', me = S.role;
+  const hiderTxt = `<h2>You are the hider</h2><ul>
+    <li>You start at the trailhead. You have <b>${fmtS(HS.hideT)}</b> before the drone launches, then must stay hidden for <b>${fmtS(HS.searchT)}</b>.</li>
+    <li><b>Cover:</b> dense tree canopy blocks most of what the camera sees. Open ground and trails are dangerous.</li>
+    <li><b>Movement</b> gets you spotted. When you hear the drone close, freeze and go prone.</li>
+    <li><b>Emergency blanket</b> (2 uses, 40 s): hides your body heat from thermal, but the foil shines on a daylight camera.</li>
+    <li>The drone has to land to swap batteries — a chance to relocate.</li></ul>
+    <table><tr><td>${isTouch ? 'Left stick' : 'W A S D'}</td><td>Move (north is up)</td></tr><tr><td>${isTouch ? 'RUN' : 'Shift'}</td><td>Run</td></tr>
+    <tr><td>${isTouch ? 'PRONE' : 'C'}</td><td>Go prone / stand up</td></tr><tr><td>${isTouch ? 'BLANKET' : 'B'}</td><td>Emergency blanket</td></tr>
+    <tr><td>${isTouch ? 'HIDE HERE' : 'Enter'}</td><td>End your head start early</td></tr>${isTouch ? '' : '<tr><td>Wheel</td><td>View distance</td></tr>'}</table>`;
+  const seekTxt = `<h2>You are the seeker</h2><ul>
+    <li>The hider set off from the trailhead (LKP) with a <b>${fmtS(HS.hideT)}</b> head start. Then you have <b>${fmtS(HS.searchT)}</b> to find them.</li>
+    <li>Plan patterns on the tactical display, scan the camera, and click/tap the hider in the camera window to tag them.</li>
+    <li>Deer, sun-warmed rocks and campers are decoys. Wrong tags cost you time.</li>
+    <li>Thermal sees through gaps in the canopy. A motionless, prone hider under dense trees is very hard to spot.</li></ul>`;
+  $('briefCard').innerHTML = `<h1>HIDE &amp; SEEK</h1><p class="muted">${online ? 'Online match' : me === 'hider' ? 'You vs AI drone' : 'You vs AI hider'} · ${S.tod.toUpperCase()} · ${S.D.name}</p>
+    ${me === 'hider' ? hiderTxt : seekTxt}<p><button class="big" id="bGo">${online ? 'READY' : 'BEGIN'}</button></p>`;
+  $('brief').hidden = false;
+  $('bGo').onclick = () => { $('brief').hidden = true; if (!hiderRole()) { pendingPattern = null; selectPattern('parallel'); }
+    if (online) { NET.ready.me = true; netSend({ t: 'ready' }); log('Ready. Waiting for your opponent…'); checkGo(); } };
+}
+
+// hider presentation
+function drawHiderHUD(c) {
+  const h = S.hider, d = S.drone, dist = Math.hypot(d.x - h.x, d.y - h.y), airborne = d.alt > 2;
+  const loud = airborne ? clamp(1 - dist / 500, 0, 1) : 0;
+  const rows = [
+    [S.phase === 'hide' ? `HEAD START  drone launches in ${fmtS(S.phaseT)}` : `EVADE  survive ${fmtS(S.phaseT)}`, '#fff'],
+    [`STANCE  ${h.blanket ? 'PRONE · BLANKET' : h.prone ? 'PRONE' : h.spd > 2 ? 'RUNNING' : h.spd > .2 ? 'WALKING' : 'STANDING'}`],
+    [`COVER   ${(world.canopy(h.x, h.y) * 100).toFixed(0)}% canopy`],
+    [`BLANKET ${h.blanket ? h.blanket.toFixed(0) + ' s left' : h.blanketUses + ' left'}`],
+    [loud > 0 ? `DRONE   ${'▮'.repeat(Math.ceil(loud * 5)).padEnd(5, '▯')} ~${Math.round(dist / 25) * 25} m ${compass(Math.atan2(d.x - h.x, -(d.y - h.y)))}` : d.mode === 'LANDED' || !airborne ? 'DRONE   on the ground' : 'DRONE   can\'t hear it', loud > .6 ? '#ff5d50' : null],
+    [`MOVED   ${S.hs.moved.toFixed(0)} m`]];
+  const x = isTouch ? 12 : 110, y0 = isTouch ? 64 : 80, lh = isTouch ? 15 : 17;
+  c.font = `600 ${isTouch ? 11 : 12}px "IBM Plex Mono", monospace`; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(4,8,10,.6)'; c.fillRect(x - 6, y0 - lh / 2 - 4, isTouch ? 210 : 300, rows.length * lh + 8);
+  rows.forEach(([t, col], i) => { c.fillStyle = col || '#9effc4'; c.fillText(t, x, y0 + i * lh); });
+  if (S.opp === 'ai' && S.phase === 'search') { const bw = Math.min(220, CW * .5), bx = CW / 2 - bw / 2, by = isTouch ? 160 : 24;
+    c.fillStyle = 'rgba(4,8,10,.6)'; c.fillRect(bx - 6, by - 14, bw + 12, 28); c.fillStyle = '#9effc4'; c.font = '600 10px "IBM Plex Mono", monospace';
+    c.textAlign = 'center'; c.fillText('EXPOSURE', CW / 2, by - 6); c.strokeStyle = 'rgba(158,255,196,.5)'; c.strokeRect(bx, by, bw, 6);
+    c.fillStyle = S.det > .6 ? '#ff5d50' : S.det > .3 ? '#ffb547' : '#7ee2a8'; c.fillRect(bx, by, bw * Math.min(1, S.det), 6); }
+  // you-are-here ring
+  c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(CW / 2, CH / 2, 18, 0, 7); c.stroke();
+  c.fillStyle = 'rgba(217,230,222,.8)'; c.font = '700 12px "Chakra Petch", sans-serif'; c.textAlign = 'center'; c.fillText('N ▲', CW - (isTouch ? 30 : 380), isTouch ? 64 : 30);
+  if (!isTouch) { c.font = '11px "IBM Plex Mono", monospace'; c.fillStyle = 'rgba(217,230,222,.7)'; c.textAlign = 'right';
+    c.fillText(`WASD move · Shift run · C prone · B blanket${S.phase === 'hide' ? ' · Enter hide here' : ''} · Wheel view distance`, CW - 20, CH - 20); }
+  if (S.waitGo) { c.font = '700 18px "Chakra Petch", sans-serif'; c.fillStyle = '#9effc4'; c.fillText('WAITING FOR OPPONENT…', CW / 2, CH / 2 - 60); }
+  if (S.paused) { c.font = '700 22px "Chakra Petch", sans-serif'; c.fillStyle = '#9effc4'; c.fillText('PAUSED', CW / 2, CH / 2 - 60); }
+}
+function drawDroneSprite(c) {
+  const d = S.drone, sun = world.sun;
+  if (d.alt > 1 && sun.a > 0) { c.save(); c.translate(d.x + sun.x * d.alt, d.y + sun.y * d.alt); c.rotate(d.hdg); c.fillStyle = `rgba(0,0,0,${sun.a * .6})`;
+    c.fillRect(-.45, -.05, .9, .1); c.fillRect(-.05, -.45, .1, .9); c.beginPath(); c.arc(0, 0, .2, 0, 7); c.fill(); c.restore(); }
+  const sc = 1 + d.alt / 45; c.save(); c.translate(d.x, d.y); c.rotate(d.hdg); c.scale(sc, sc);
+  c.strokeStyle = '#2a2e33'; c.lineWidth = .08; c.beginPath(); c.moveTo(-.32, -.32); c.lineTo(.32, .32); c.moveTo(.32, -.32); c.lineTo(-.32, .32); c.stroke();
+  c.fillStyle = '#3a3f46'; rrect(c, -.13, -.2, .26, .4, .06); c.fill(); c.fillStyle = '#111'; c.beginPath(); c.arc(0, -.22, .06, 0, 7); c.fill();
+  const spin = performance.now() / 30;
+  for (const [x, y] of [[-.32, -.32], [.32, -.32], [.32, .32], [-.32, .32]]) {
+    c.fillStyle = 'rgba(210,220,230,.22)'; c.beginPath(); c.arc(x, y, .2, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(30,30,30,.7)'; c.lineWidth = .03; c.beginPath(); c.moveTo(x + Math.cos(spin) * .19, y + Math.sin(spin) * .19); c.lineTo(x - Math.cos(spin) * .19, y - Math.sin(spin) * .19); c.stroke(); }
+  if ((performance.now() / 400 | 0) % 2) { c.fillStyle = '#ff3030'; c.beginPath(); c.arc(-.32, -.32, .05, 0, 7); c.fill(); c.fillStyle = '#30ff60'; c.beginPath(); c.arc(.32, -.32, .05, 0, 7); c.fill(); }
+  c.restore();
+}
+function drawMapHider(c, s) {
+  const h = S.hider, d = S.drone, dist = Math.hypot(d.x - h.x, d.y - h.y);
+  c.drawImage(world.ov, 0, 0); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, 0, 600, 600);
+  c.strokeStyle = '#ffb547'; c.lineWidth = 2; const lx = world.lkp.x * s, ly = world.lkp.y * s;
+  c.beginPath(); c.moveTo(lx, ly - 7); c.lineTo(lx + 7, ly); c.lineTo(lx, ly + 7); c.lineTo(lx - 7, ly); c.closePath(); c.stroke();
+  c.fillStyle = '#6fd3ff'; c.beginPath(); c.arc(world.home.x * s, world.home.y * s, 5, 0, 7); c.fill();
+  if (d.alt > 2 && dist < 500) {
+    if (dist < 300 && world.canopy(h.x, h.y) < .4) { c.fillStyle = '#ff5d50'; c.beginPath(); c.arc(d.x * s, d.y * s, 5, 0, 7); c.fill(); c.font = '600 13px monospace'; c.fillText('DRONE', d.x * s + 8, d.y * s - 6); }
+    else { const k = Math.floor(S.t / 4), e = dist * .3, n = v => (Math.sin(v * 12.9898) * 43758.5453) % 1;
+      c.strokeStyle = 'rgba(255,93,80,.8)'; c.setLineDash([4, 4]); c.beginPath(); c.arc((d.x + n(k) * e) * s, (d.y + n(k + 7) * e) * s, e * s + 12, 0, 7); c.stroke(); c.setLineDash([]);
+      c.fillStyle = 'rgba(255,93,80,.9)'; c.font = '600 12px monospace'; c.fillText('drone heard', (d.x + n(k) * e) * s - 30, (d.y + n(k + 7) * e) * s); } }
+  c.save(); c.translate(h.x * s, h.y * s); c.rotate(h.rot); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -8); c.lineTo(5, 6); c.lineTo(-5, 6); c.closePath(); c.fill(); c.restore();
+  c.fillStyle = '#fff'; c.fillRect(12, 584, 200 * s, 3); c.font = '12px monospace'; c.fillText('200 m', 12, 578);
+}
+
+// ---------- online (PeerJS, peer-to-peer) ----------
+const NET = { peer: null, conn: null, role: null, code: '', sendT: 0, ready: { me: false, them: false } };
+const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', PEER_PREFIX = 'overwatch-hs-v1-';
+function netSend(o) { if (NET.conn && NET.conn.open) { try { NET.conn.send(o); } catch (_) {} } }
+function netStatus(t, err) { const el = $('netStatus'); el.textContent = t; el.style.color = err ? 'var(--alert)' : ''; }
+function netReset() { if (NET.conn) try { NET.conn.close(); } catch (_) {} if (NET.peer) try { NET.peer.destroy(); } catch (_) {}
+  NET.peer = NET.conn = NET.role = null; $('hostBox').hidden = true; }
+function needPeer() { if (window.Peer) return true; netStatus('Multiplayer library failed to load. Check your connection and reload.', true); return false; }
+function hostMatch() {
+  if (!needPeer()) return; netReset(); NET.role = 'host';
+  NET.code = Array.from({ length: 5 }, () => CODE_CH[Math.random() * CODE_CH.length | 0]).join('');
+  netStatus('Contacting matchmaking server…');
+  const peer = new Peer(PEER_PREFIX + NET.code, { debug: 0 }); NET.peer = peer;
+  peer.on('open', () => { $('hostBox').hidden = false; $('hostCode').textContent = NET.code; netStatus('Waiting for your opponent to join…'); });
+  peer.on('connection', c => {
+    if (NET.conn && NET.conn.open) { c.on('open', () => setTimeout(() => c.close(), 200)); return; }
+    NET.conn = c;
+    c.on('open', () => { netStatus('Opponent connected.'); netStartMatch(netRole === 'hide' ? 'hider' : 'seeker'); });
+    c.on('data', onNetData); c.on('close', () => { if (NET.conn === c) onNetClose(); }); c.on('error', () => { if (NET.conn === c) onNetClose(); });
+  });
+  peer.on('error', e => { if (e.type === 'unavailable-id') return hostMatch(); netStatus('Network error: ' + (e.type || e.message || e), true); });
+}
+function joinMatch(code) {
+  code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 5) return netStatus('Enter the 5-character code from the host.', true);
+  if (!needPeer()) return; netReset(); NET.role = 'guest'; netStatus('Connecting…');
+  const peer = new Peer({ debug: 0 }); NET.peer = peer;
+  peer.on('open', () => {
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' }); NET.conn = c;
+    const to = setTimeout(() => { if (!c.open) netStatus('Could not reach that host. Check the code, or try another network.', true); }, 12000);
+    c.on('open', () => { clearTimeout(to); netStatus('Connected. Waiting for the host…'); });
+    c.on('data', onNetData); c.on('close', () => { if (NET.conn === c) onNetClose(); }); c.on('error', () => { if (NET.conn === c) onNetClose(); });
+  });
+  peer.on('error', e => netStatus(e.type === 'peer-unavailable' ? 'No match found with that code.' : 'Network error: ' + (e.type || e.message || e), true));
+}
+function onNetClose() {
+  const inGame = S && S.opp === 'net'; netReset();
+  if (inGame && !S.over) { S.over = true;
+    $('debriefCard').innerHTML = '<h1>CONNECTION LOST</h1><p class="muted">Your opponent disconnected.</p><p><button class="big" id="bMenu">MENU</button></p>';
+    $('brief').hidden = true; $('debrief').hidden = false;
+    $('bMenu').onclick = () => { $('debrief').hidden = true; S = null; document.body.classList.remove('hiderole'); showMenu(false); }; }
+  else if (!inGame) netStatus('Connection closed.', true);
+}
+function netStartMatch(hostRole) {
+  const seed = (Math.random() * 1e9) | 0;
+  netSend({ t: 'start', seed, tod, dif, hostRole });
+  startNetGame(seed, tod, dif, hostRole);
+}
+function startNetGame(seed, tdo, df, role) {
+  $('menu').hidden = true; $('debrief').hidden = true;
+  newScenario(tdo, df, seed); setupHS(role, 'net');
+  S.waitGo = true; NET.ready = { me: false, them: false }; showHSBrief();
+}
+function checkGo() { if (NET.role === 'host' && NET.ready.me && NET.ready.them && S.waitGo) { S.waitGo = false; netSend({ t: 'go' }); log('Match started.', 'good'); } }
+function onNetData(m) {
+  if (!m || !m.t) return;
+  if (m.t === 'start') { if (NET.role === 'guest') startNetGame(m.seed, m.tod, m.dif, m.hostRole === 'hider' ? 'seeker' : 'hider'); return; }
+  if (!S || S.opp !== 'net') return;
+  if (m.t === 'ready') { NET.ready.them = true; checkGo(); }
+  else if (m.t === 'go') { S.waitGo = false; log('Match started.', 'good'); }
+  else if (m.t === 'hideReady') { if (S.phase === 'hide') S.phaseT = 0; }
+  else if (m.t === 'phase') { if (S.phase !== m.ph) enterSearch(m.pt); }
+  else if (m.t === 'end') endHS(m.sw);
+  else if (m.t === 's') {
+    if (NET.role === 'guest' && m.pt !== undefined) { if (m.ph === 'search' && S.phase === 'hide') enterSearch(m.pt); S.phaseT = m.pt; }
+    if (S.role === 'hider' && m.d) S.remote = m.d; else if (S.role === 'seeker' && m.h) S.remote = m.h;
+  }
+}
+function netTick(ts) {
+  if (!S || S.opp !== 'net' || S.over || ts - NET.sendT < 100) return; NET.sendT = ts;
+  const o = { t: 's' };
+  if (NET.role === 'host') { o.ph = S.phase; o.pt = S.phaseT; }
+  if (S.role === 'seeker') { const d = S.drone; o.d = { x: d.x, y: d.y, alt: d.alt, hdg: d.hdg, vx: d.vx, vy: d.vy, mode: d.mode, ir: d.irMode, z: d.zoom }; }
+  else { const h = S.hider; o.h = { x: h.x, y: h.y, spd: h.spd, prone: h.prone, bl: h.blanket, rot: h.rot, bu: h.blanketUses, mv: S.hs.moved }; }
+  netSend(o);
+}
+function netFollowHider(dt) { const r = S.remote, h = S.hider; if (!r) return; const k = 1 - Math.exp(-dt * 10);
+  h.x = lerp(h.x, r.x, k); h.y = lerp(h.y, r.y, k); h.spd = r.spd; h.prone = r.prone; h.blanket = r.bl; h.rot = r.rot; h.blanketUses = r.bu; S.hs.moved = r.mv; }
+function netFollowDrone(dt) { const r = S.remote, d = S.drone; if (!r) return; const k = 1 - Math.exp(-dt * 10);
+  d.x = lerp(d.x, r.x, k); d.y = lerp(d.y, r.y, k); d.alt = lerp(d.alt, r.alt, k); d.hdg = r.hdg; d.vx = r.vx; d.vy = r.vy; d.mode = r.mode; d.irMode = r.ir; d.zoom = r.z; }
+
+// ---------- flow ----------
+let tod = 'day', dif = 0, last = 0;
+document.querySelectorAll('[data-tod]').forEach(b => b.onclick = () => { tod = b.dataset.tod; document.querySelectorAll('[data-tod]').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('[data-dif]').forEach(b => b.onclick = () => { dif = +b.dataset.dif; document.querySelectorAll('[data-dif]').forEach(x => x.classList.toggle('on', x === b)); $('difInfo').textContent = DIFF[dif].info; });
+$('difInfo').textContent = DIFF[0].info;
+const HS_DIF = ['AI is cautious and easily distracted by decoys.', 'Balanced AI.', 'Sharp-eyed AI that searches forest first and relocates when you are far.'];
+function menuSync() { $('hsOpts').hidden = gameMode !== 'hs'; $('netBox').hidden = !(gameMode === 'hs' && hsRole === 'net');
+  $('bStart').hidden = gameMode === 'hs' && hsRole === 'net'; $('difInfo').textContent = gameMode === 'hs' && hsRole !== 'net' ? HS_DIF[dif] : DIFF[dif].info; }
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { gameMode = b.dataset.mode; document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); menuSync(); });
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { hsRole = b.dataset.role; document.querySelectorAll('[data-role]').forEach(x => x.classList.toggle('on', x === b)); menuSync(); });
+document.querySelectorAll('[data-nr]').forEach(b => b.onclick = () => { netRole = b.dataset.nr; document.querySelectorAll('[data-nr]').forEach(x => x.classList.toggle('on', x === b)); });
+document.querySelectorAll('[data-dif]').forEach(b => b.addEventListener('click', menuSync));
+$('bHost').onclick = hostMatch; $('bJoin').onclick = () => joinMatch($('joinCode').value);
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinMatch($('joinCode').value); });
+function showMenu(resume) { $('menu').hidden = false; $('bStart').textContent = resume ? 'RESUME' : 'START BRIEFING'; $('bStart').dataset.resume = resume ? 1 : ''; }
+$('bStart').onclick = () => {
+  if ($('bStart').dataset.resume) { $('menu').hidden = true; togglePause(); return; }
+  $('bStart').textContent = 'GENERATING TERRAIN…';
+  setTimeout(() => { if (gameMode === 'hs') return startHSLocal(); newScenario(tod, dif); $('menu').hidden = true; applyRoleUI(); showBrief(); }, 30);
+};
+function showBrief() {
+  const p = S.prof;
+  $('briefCard').innerHTML = `
+    <h1>MISSION BRIEF</h1><p class="muted">Incident Command → UAS Team 1 · ${S.tod.toUpperCase()} · ${S.D.name}</p>
+    <h2>Subject</h2><table>
+      <tr><td>Profile</td><td>${p.who}</td></tr><tr><td>Clothing</td><td>${p.wear}</td></tr>
+      <tr><td>LKP</td><td>Trailhead, grid ${grid(world.lkp.x, world.lkp.y)}. Reported overdue 5 h ago.</td></tr>
+      <tr><td>Behavior</td><td>${p.note}</td></tr>
+      <tr><td>Weather</td><td>Wind ${S.wind.spd.toFixed(1)} m/s from ${compass(S.wind.dir + Math.PI)}. ${S.tod === 'day' ? 'Clear, good light.' : S.tod === 'dusk' ? 'Fading light — EO contrast dropping, ground cooling.' : 'Dark — EO is nearly useless; rely on IR.'}</td></tr>
+      <tr><td>Op period</td><td>${S.D.limit} min</td></tr></table>
+    <h2>Assignment</h2>
+    <p>Search the trail corridor and adjacent terrain. Report clues and contacts. Confirm visual ID before calling a find. Ground teams are staged at the trailhead.</p>
+    <h2>Pilot notes</h2><ul>
+      <li><b>Altitude vs. detection:</b> higher altitude covers more ground but lowers resolution (GSD). You need roughly 6+ px per meter to identify a person.</li>
+      <li><b>Track spacing:</b> patterns use 70% of the camera footprint, so passes overlap.</li>
+      <li><b>Thermal:</b> warm rocks and wildlife are common false positives, especially after a sunny day. IR sees through sparse canopy better than EO, but not through dense forest.</li>
+      <li><b>Speed:</b> flying fast smears detail and lowers probability of detection. Slow down over high-probability areas.</li>
+      <li><b>Battery:</b> the aircraft auto-returns when it needs its remaining charge to get home. Plan patterns that fit one battery.</li></ul>
+    <p><button class="big" id="bGo">BEGIN OPERATION</button></p>`;
+  $('brief').hidden = false;
+  $('bGo').onclick = () => { $('brief').hidden = true; selectPattern('parallel'); };
+}
+function endMission(win) {
+  S.over = true; const d = S.drone;
+  let n = 0; for (let i = 0; i < GN * GN; i++) if (S.cov[i] > .5) n++;
+  const subj = S.ents[0], sd = Math.hypot(subj.x - world.lkp.x, subj.y - world.lkp.y);
+  const score = win ? Math.max(0, Math.round(1000 - S.t / 6 - S.falseMarks * 25 + S.cluesFound * 50)) : 0;
+  const tips = [];
+  if (S.falseMarks > 3) tips.push('Many false marks. Zoom in on a heat source and check its shape and whether it moves before calling it.');
+  if (!S.cluesFound) tips.push('No clues found. Flying the trail corridor low and slow first often turns up clues that narrow the search.');
+  if (S.batteries > 2) tips.push('Several battery swaps. Fit each pattern to one battery and launch from as close as possible.');
+  if (world.canopy(subj.x, subj.y) > .5) tips.push('The subject was under heavy canopy. Real teams use IR at low altitude along canopy edges and mark areas a drone can’t clear for ground teams.');
+  $('debriefCard').innerHTML = `<h1>${win ? 'SUBJECT FOUND' : 'OP PERIOD ENDED'}</h1>
+    <p class="muted">${win ? 'Ground team en route to your coordinates.' : 'Subject not located. Location shown below for review.'}</p>
+    <h2>Debrief</h2><table>
+      <tr><td>Elapsed</td><td>${fmtClock(S.t)}</td></tr>
+      <tr><td>Subject</td><td>${sd.toFixed(0)} m from LKP, canopy ${(world.canopy(subj.x, subj.y) * 100).toFixed(0)}%, grid ${grid(subj.x, subj.y)}</td></tr>
+      <tr><td>Area searched</td><td>${(n * G * G / 1e6).toFixed(2)} km² at POD &gt; 50%</td></tr>
+      <tr><td>Distance flown</td><td>${(S.dist / 1000).toFixed(2)} km on ${S.batteries} batter${S.batteries > 1 ? 'ies' : 'y'}</td></tr>
+      <tr><td>Clues</td><td>${S.cluesFound}</td></tr><tr><td>False marks</td><td>${S.falseMarks}</td></tr>
+      <tr><td>Score</td><td>${score}</td></tr></table>
+    ${tips.length ? `<h2>Training notes</h2><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
+    <p class="opts"><button class="big" id="bAgain">NEW SCENARIO</button><button class="big" id="bMenu">MENU</button></p>`;
+  if (!win) S.marks.push({ x: subj.x, y: subj.y, kind: 'subject' });
+  setTimeout(() => { $('debrief').hidden = false;
+    $('bAgain').onclick = () => { $('debrief').hidden = true; $('debriefCard').innerHTML = ''; newScenario(tod, dif); showBrief(); };
+    $('bMenu').onclick = () => { $('debrief').hidden = true; S = null; showMenu(false); }; }, win ? 1500 : 300);
+}
+function frame(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
+  if (S && world) {
+    if (!S.paused && !S.over && !S.waitGo && $('menu').hidden && $('brief').hidden) { const sub = S.timeScale; for (let i = 0; i < sub; i++) step(dt); }
+    S.mute = false; netTick(ts);
+    setCam(); drawFeed(); if (layout === 'tac') drawTac();
+    if (ts - (frame.lm || 0) > 200) { frame.lm = ts; updateCov(); if (layout === 'cam') drawMap(); }
+  } else { fx.setTransform(DPR, 0, 0, DPR, 0, 0); fx.fillStyle = '#070b09'; fx.fillRect(0, 0, VW, VH); }
+  requestAnimationFrame(frame);
+}
+setLayout('tac');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
